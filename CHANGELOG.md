@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Game Profile Quick Presets & Pinned Filter**: Added one-click templates (**Quality / Path Tracing**, **Competitive / Low Latency**, **NVIDIA Default**), a **Pinned only** filter toggle, and JSON **Export / Import** for pinned game profiles.
+
 ### Changed
+- **Dark-Themed CheckBoxes**: Replaced the default white WPF CheckBox chrome with a dark NVIDIA-green (`#76B900`) `ControlTemplate` across all windows and dialogs.
+- **ViewModel Modularization**: Extracted the Game Profile Manager logic into a dedicated partial class (`MainViewModel.GameProfiles.cs`).
+- **Zero Build Warnings**: Suppressed benign cross-platform `CA1416` warnings in `DLSSVersionToolkit.Core` and `DLSSVersionToolkit.Tests` for clean local and CI build logs.
 - **GitHub Actions**: Switched all workflow action references in `ci.yml` and `release.yml` from commit SHAs to floating major version tags (`actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `softprops/action-gh-release@v3`).
 
 ### Removed

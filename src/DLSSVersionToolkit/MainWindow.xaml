@@ -885,9 +885,16 @@
                         <TextBlock Text="Inspect and customize DLSS presets per game. Pinned profiles are protected during Update All."
                                    FontSize="13" Foreground="{StaticResource Text3Brush}" Margin="0,3,0,0"/>
                     </StackPanel>
-                    <Button Grid.Column="1" Content="⚡  Re-index Games" Style="{StaticResource DarkButtonStyle}"
-                            VerticalAlignment="Center"
-                            Command="{Binding RebuildProfileIndexCommand}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="↑  Export Pins" Style="{StaticResource DarkButtonStyle}"
+                                Command="{Binding ExportPinnedProfilesCommand}"
+                                ToolTip="Export pinned game profiles to JSON."/>
+                        <Button Content="↓  Import Pins" Style="{StaticResource DarkButtonStyle}" Margin="8,0,0,0"
+                                Command="{Binding ImportPinnedProfilesCommand}"
+                                ToolTip="Import pinned game profiles from JSON."/>
+                        <Button Content="⚡  Re-index Games" Style="{StaticResource DarkButtonStyle}" Margin="8,0,0,0"
+                                Command="{Binding RebuildProfileIndexCommand}"/>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Two-column manager: searchable game list (left) + live DRS editor (right) -->
@@ -903,6 +910,7 @@
                             BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="12">
                         <Grid>
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -933,10 +941,15 @@
                                 </TextBlock>
                             </Grid>
 
-                            <TextBlock Grid.Row="1" Text="{Binding GamesFreshness}" FontSize="10"
+                            <CheckBox Grid.Row="1"
+                                      IsChecked="{Binding ShowPinnedGamesOnly}"
+                                      Content="{Binding PinnedOnlyToggleLabel}"
+                                      FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,0,6"/>
+
+                            <TextBlock Grid.Row="2" Text="{Binding GamesFreshness}" FontSize="10"
                                        Foreground="{StaticResource Text3Brush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
-                            <ListBox Grid.Row="2"
+                            <ListBox Grid.Row="3"
                                      ItemsSource="{Binding ManagedGameProfiles}"
                                      SelectedItem="{Binding SelectedGameProfile}"
                                      Background="{StaticResource CanvasBrush}"
@@ -993,6 +1006,19 @@
                                            Foreground="{StaticResource Text2Brush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
 
                                 <StackPanel IsEnabled="{Binding HasSelectedGameProfile}">
+                                    <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <WrapPanel Margin="0,0,0,16">
+                                        <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
+                                                Command="{Binding ApplyQuickPresetQualityCommand}"
+                                                ToolTip="SR Preset L · RR Preset F · FG Preset B · Dynamic 4x · Pinned"/>
+                                        <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
+                                                Command="{Binding ApplyQuickPresetCompetitiveCommand}"
+                                                ToolTip="SR Preset K · RR Default · FG Off · Pinned"/>
+                                        <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
+                                                Command="{Binding ApplyQuickPresetStockCommand}"
+                                                ToolTip="All presets Default · Unpinned"/>
+                                    </WrapPanel>
+
                                     <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                     <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
                                               MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
