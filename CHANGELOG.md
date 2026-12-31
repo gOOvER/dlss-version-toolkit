@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.80.1] - 2026-12-31
+
 ### Changed
 - **Native Dark Title Bar**: Applied Windows dark title bar and true-black caption (`DWMWA_USE_IMMERSIVE_DARK_MODE` / `DWMWA_CAPTION_COLOR`) globally to all application windows and dialogs.
 - **Two-Column Settings Window**: Refactored `SettingsDialog` into a two-column layout (`PATHS` on the left, `BEHAVIOUR` and `UPDATE SOURCES` on the right) so all options fit without vertical scrolling.
@@ -89,7 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.1...HEAD
+[0.80.1]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.1
 [0.80]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80
 [0.79]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.79
 [0.78]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.78
