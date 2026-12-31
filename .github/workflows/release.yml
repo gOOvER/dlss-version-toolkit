@@ -202,6 +202,7 @@ jobs:
           # The url substitution is anchored to the exe URL on purpose: the file has a second
           # "url" (checkver, pointing at /releases/latest) that must survive.
           sed -i "s|\"version\": \"[^\"]*\"|\"version\": \"${TAG}\"|; s|\"url\": \"[^\"]*DLSSVersionToolkit\.exe\"|\"url\": \"${URL}\"|; s|\"hash\": \"[^\"]*\"|\"hash\": \"${SHA}\"|" bucket/dlss-version-toolkit.json
+          sed -i "s|virustotal\.com/gui/file/[0-9a-f]\{64\}|virustotal.com/gui/file/${SHA}|" README.md
           printf 'TAG=%s\nURL=%s\nSHA=%s\n' "$TAG" "$URL" "$SHA" >> "$GITHUB_ENV"
 
       - name: Check installer records
@@ -219,6 +220,6 @@ jobs:
         run: |
           set -euo pipefail
           if git diff --quiet; then echo "manifests already pinned to ${GITHUB_REF_NAME}"; exit 0; fi
-          git add winget/dlss-version-toolkit.yaml bucket/dlss-version-toolkit.json
+          git add winget/dlss-version-toolkit.yaml bucket/dlss-version-toolkit.json README.md
           git commit -m "chore(release): pin manifests to ${GITHUB_REF_NAME} [skip ci]"
           git push origin HEAD:main
