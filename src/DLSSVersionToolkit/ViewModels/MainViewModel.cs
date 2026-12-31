@@ -259,6 +259,9 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     /// </summary>
     private readonly NvidiaOtaService _otaService = new();
     private readonly OtaPayloadDownloader _otaDownloader = new();
+
+    public string AppVersionDisplay { get; } =
+        $"v{AppUpdateService.ToDisplayVersion(AppUpdateService.GetCurrentVersion())}";
     private readonly OverrideResetService _resetService;
     private readonly UpdateRunReportManager _runReports = new();
 

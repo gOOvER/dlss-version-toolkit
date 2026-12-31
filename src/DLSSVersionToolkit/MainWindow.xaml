@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:DLSSVersionToolkit"
         xmlns:vm="clr-namespace:DLSSVersionToolkit.ViewModels"
         xmlns:converters="clr-namespace:DLSSVersionToolkit.Converters"
-        Title="DLSS Version Toolkit — by scubamount" Height="880" Width="1320"
+        Title="DLSS Version Toolkit" Height="880" Width="1320"
         Icon="pack://application:,,,/Assets/app.ico"
         MinHeight="560" MinWidth="900"
         Background="{StaticResource CanvasBrush}"
@@ -86,8 +86,8 @@
 
                 <TextBlock Grid.Column="0" Text="⬢ DLSS TOOLKIT" FontSize="15" FontWeight="Bold"
                            Foreground="{StaticResource NvidiaGreenBrush}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="by scubamount" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding AppVersionDisplay}" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="10,1,0,0"/>
 
                 <!-- right: app update pill + version + indicator toggle -->
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
