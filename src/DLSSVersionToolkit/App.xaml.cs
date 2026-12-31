@@ -1,6 +1,8 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using DLSSVersionToolkit.Core.Services;
 using DLSSVersionToolkit.ViewModels;
@@ -29,6 +31,29 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        // Apply native Windows dark title bar (and true-black caption on Win11) to every window
+        // automatically — MainWindow, SettingsDialog, BackupsDialog, Preflight, and ThemedMessageBox.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler(OnAnyWindowLoaded));
+    }
+
+    private static void OnAnyWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Window window) return;
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            int dark = 1;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+            uint captionBlack = 0x00000000;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionBlack, sizeof(uint));
+        }
+        catch
+        {
+            // Older Windows 10 builds may not support DWMWA_CAPTION_COLOR; non-fatal.
+        }
     }
 
     private static void LogCrash(string source, Exception? ex)
@@ -310,6 +335,15 @@ public partial class App : Application
         _mutex?.Dispose();
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaCaptionColor = 35;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref uint attrValue, int attrSize);
+
+    [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 }

@@ -2149,11 +2149,8 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
                 Debug.WriteLine($"Override badge annotation failed (non-fatal): {ex.Message}");
             }
 
-            Versions.Clear();
-            foreach (var entry in result.Sources)
-            {
-                Versions.Add(entry);
-            }
+            _allScannedVersions = [.. result.Sources];
+            ApplyVersionsFilter();
 
             // Update version info after scan
             var ngxRelease = result.Sources.FirstOrDefault(s => s.Source == "NGX_Release");
@@ -2643,6 +2640,46 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
 
     // --- Games section (v0.0.47): profile names from the cached index, so the subject is
     //     the user's games, not the plumbing inventory. Staleness is disclosed, not hidden.
+    private List<DLSSVersionEntry> _allScannedVersions = [];
+
+    [ObservableProperty]
+    private bool _showOlderOtaCache;
+
+    [ObservableProperty]
+    private int _olderOtaCacheCount;
+
+    public bool HasOlderOtaCache => OlderOtaCacheCount > 0;
+    public string OlderOtaCacheToggleLabel => $"Show older OTA cache ({OlderOtaCacheCount})";
+
+    partial void OnShowOlderOtaCacheChanged(bool value) => ApplyVersionsFilter();
+
+    partial void OnOlderOtaCacheCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasOlderOtaCache));
+        OnPropertyChanged(nameof(OlderOtaCacheToggleLabel));
+    }
+
+    private void ApplyVersionsFilter()
+    {
+        Versions.Clear();
+        var seenOtaSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int hiddenCount = 0;
+
+        foreach (var entry in _allScannedVersions)
+        {
+            var isOtaCache = entry.Source.StartsWith("OtaCache", StringComparison.OrdinalIgnoreCase);
+            if (isOtaCache && !seenOtaSources.Add(entry.Source))
+            {
+                hiddenCount++;
+                if (!ShowOlderOtaCache)
+                    continue;
+            }
+            Versions.Add(entry);
+        }
+
+        OlderOtaCacheCount = hiddenCount;
+    }
+
     private List<string> _allNamedGameProfiles = [];
     public ObservableCollection<string> GameProfiles { get; } = new();
 

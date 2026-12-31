@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Native Dark Title Bar**: Applied Windows dark title bar and true-black caption (`DWMWA_USE_IMMERSIVE_DARK_MODE` / `DWMWA_CAPTION_COLOR`) globally to all application windows and dialogs.
+- **Two-Column Settings Window**: Refactored `SettingsDialog` into a two-column layout (`PATHS` on the left, `BEHAVIOUR` and `UPDATE SOURCES` on the right) so all options fit without vertical scrolling.
+- **Dashboard Layout & OTA Cache Filter**: Left-aligned the preset pickers and action buttons with the dashboard card and added a **Show older OTA cache** toggle above the **Installed Versions** table (hiding legacy older OTA cache rows by default while keeping the newest entry per source visible).
+
 ## [0.80] - 2026-12-31
 
 ### Added
