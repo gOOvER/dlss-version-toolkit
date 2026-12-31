@@ -356,20 +356,41 @@ catch (Exception ex) { Debug.WriteLine($"Override baseline capture failed (non-f
             if (!settings.HasSeenQuickGuide)
                 IsQuickGuideVisible = true;
 
-            if (settings.CheckForAppUpdates)
-            {
-                var info = await _appUpdateService.CheckForUpdateAsync();
-                if (info.IsUpdateAvailable)
-                {
-                    _pendingAppUpdate = info;
-                    AppUpdateVersion = info.LatestVersion;
-                    AppUpdateAvailable = true;
-                }
-            }
+            await CheckForAppUpdateSafeAsync(settings);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"InitializeStartupStateAsync (non-fatal): {ex.Message}");
+        }
+    }
+
+    private async Task CheckForAppUpdateSafeAsync(AppSettings? settings = null)
+    {
+        try
+        {
+            settings ??= await _settingsService.LoadAsync();
+            if (!settings.CheckForAppUpdates)
+            {
+                AppUpdateAvailable = false;
+                return;
+            }
+
+            var info = await _appUpdateService.CheckForUpdateAsync();
+            if (info.IsUpdateAvailable)
+            {
+                _pendingAppUpdate = info;
+                AppUpdateVersion = info.LatestVersion;
+                AppUpdateAvailable = true;
+            }
+            else
+            {
+                _pendingAppUpdate = null;
+                AppUpdateAvailable = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"CheckForAppUpdateSafeAsync (non-fatal): {ex.Message}");
         }
     }
 
@@ -2103,6 +2124,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
         try
         {
             RefreshOverrideStatus();
+            _ = CheckForAppUpdateSafeAsync();
             var result = await _scanService.ScanAllAsync();
             _lastScanResult = result;
 
@@ -2670,7 +2692,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
 
         foreach (var entry in _allScannedVersions)
         {
-            var isOtaCache = entry.Source.StartsWith("OtaCache", StringComparison.OrdinalIgnoreCase);
+            var isOtaCache = entry.Source is OtaCacheScanner.SourceProduction or OtaCacheScanner.SourceStaging;
             if (isOtaCache && !seenOtaSources.Add(entry.Source))
             {
                 hiddenCount++;

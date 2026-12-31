@@ -135,6 +135,7 @@ public class AppUpdateService
             using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
             request.Headers.Add("User-Agent", "DLSSVersionToolkit/2.0");
             request.Headers.Add("Accept", "application/vnd.github+json");
+            request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
 
             var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)

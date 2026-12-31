@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **App Update Visibility on Rescan**: Re-checks GitHub for newer toolkit releases on every **Rescan** (not only once at startup) and sends `Cache-Control: no-cache` on release checks so freshly published versions appear reliably.
+- **OTA Cache Filter Source Match**: Matched `OtaCacheScanner.SourceProduction` (`NGX_OTA`) and `OtaCacheScanner.SourceStaging` (`NGX_OTA_Staging`) instead of an outdated `"OtaCache"` prefix so legacy NVIDIA OTA cache rows are properly hidden by default and counted in the **Show older OTA cache** toggle.
+
 ## [0.80.2] - 2026-12-31
 
 ### Added
