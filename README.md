@@ -1,6 +1,8 @@
-<a href="https://scubalabs.pages.dev/"><picture><img src="docs/brand/github-header.png" alt="DLSS Version Toolkit: Keeps DLSS up to date. An orange glass arrow points up from a tray." width="1280"></picture></a>
-
-# DLSS Version Toolkit
+<div align="center">
+  <img src="src/DLSSVersionToolkit/Assets/app-icon.png" alt="DLSS Version Toolkit Icon" width="112" />
+  <h1>DLSS Version Toolkit</h1>
+  <p><strong>Check, verify, and update NVIDIA DLSS &amp; Streamline DLLs and driver render presets on Windows.</strong></p>
+</div>
 
 Check the installed NVIDIA DLSS versions on Windows before you update a DLL or change a render preset. [Read the version grid](#how-versions-are-reported) to see which files are present.
 
@@ -30,7 +32,8 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
   <a href="#how-it-works">How It Works</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="#security">Security</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="AUTHORS.md">Authors</a>
 </p>
 
 ---
@@ -288,20 +291,20 @@ NvAPIWrapper.Net (DRS preset overrides) · SharpCompress.
 
 ## Star History
 
-<a href="https://star-history.com/#scubamount/dlss-version-toolkit&Date">
+<a href="https://star-history.com/#gOOvER/dlss-version-toolkit&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=scubamount/dlss-version-toolkit&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=scubamount/dlss-version-toolkit&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=scubamount/dlss-version-toolkit&type=Date" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=gOOvER/dlss-version-toolkit&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=gOOvER/dlss-version-toolkit&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=gOOvER/dlss-version-toolkit&type=Date" width="100%" />
   </picture>
 </a>
 
 ---
 
-## License
+## License & Attribution
 
-[Apache License 2.0](LICENSE). See the [NOTICE](NOTICE) file for attribution requirements.
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [AUTHORS.md](AUTHORS.md) for full copyright and attribution details.
 
-Built and maintained by scubamount.
-
-The code is open under the Apache License 2.0. The Scuba Labs name, signs, pictures, films and design are not part of that license.
+- **Original project:** Created by [scubamount](https://github.com/scubamount/dlss-version-toolkit) (Copyright 2026 scubamount).
+- **This fork:** Maintained and modified by [gOOvER](https://github.com/gOOvER/dlss-version-toolkit). All modifications are documented in [CHANGELOG.md](CHANGELOG.md).
+- **Trademark notice:** In accordance with [NOTICE](NOTICE), only the source code is licensed under Apache-2.0. The *Scuba Labs* name, signs, pictures, films, and brand design are excluded from the license and are not used in this fork.
