@@ -12,14 +12,15 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
 </p>
 
 <p align="center">
-  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/ci.yml?branch=main&style=flat-square&labelColor=12181B&color=3D474D&label=CI" alt="CI"></a>
-  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/release.yml?style=flat-square&labelColor=12181B&color=3D474D&label=Release" alt="Release"></a>
-  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/gOOvER/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=3D474D&label=latest" alt="Latest Release"></a>
-  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases"><img src="https://img.shields.io/github/downloads/gOOvER/dlss-version-toolkit/total?style=flat-square&labelColor=12181B&color=3D474D&label=Downloads" alt="Downloads"></a>
-  <a href="https://www.virustotal.com/gui/file/c2683dde37565890b123f8f8ba5e950a2decf90fef48304da1438f62ed7137dd"><img src="https://img.shields.io/badge/VirusTotal-scanned-3D474D?style=flat-square&labelColor=12181B" alt="VirusTotal"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3D474D?style=flat-square&labelColor=12181B" alt="License"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-3D474D?style=flat-square&labelColor=12181B" alt="Platform">
-  <img src="https://img.shields.io/badge/.NET-10.0-3D474D?style=flat-square&labelColor=12181B" alt=".NET 10">
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/ci.yml?branch=main&style=flat-square&labelColor=12181B&label=CI" alt="CI"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/release.yml?style=flat-square&labelColor=12181B&label=Release" alt="Release"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/gOOvER/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=76B900&label=latest" alt="Latest Release"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases"><img src="https://img.shields.io/github/downloads/gOOvER/dlss-version-toolkit/total?style=flat-square&labelColor=12181B&color=0078D4&label=Downloads" alt="Downloads"></a>
+  <br>
+  <a href="https://www.virustotal.com/gui/file/c2683dde37565890b123f8f8ba5e950a2decf90fef48304da1438f62ed7137dd"><img src="https://img.shields.io/badge/VirusTotal-scanned-394EFF?style=flat-square&labelColor=12181B&logo=virustotal&logoColor=white" alt="VirusTotal"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-E05D44?style=flat-square&labelColor=12181B" alt="License"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square&labelColor=12181B" alt="Platform">
+  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&labelColor=12181B&logo=dotnet&logoColor=white" alt=".NET 10">
 </p>
 
 <p align="center">
