@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.80] - 2026-12-31
+
 ### Added
 - **Application Icon**: Multi-resolution Windows icon (`src/DLSSVersionToolkit/Assets/app.ico`, 16–256 px) embedded in the single-file executable, window title bar, taskbar, and system tray (`TaskbarIcon`).
 - **Opt-In NVIDIA OTA Payload Sync (`OtaUpdateService`)**: Wired verified NVIDIA OTA payload downloads (HTTPS only, published SHA-256 sidecar, x64 PE check, NVIDIA Corporation Authenticode verification) into **Update All** when both the OTA preference and redistribution acceptance are enabled in Settings.
@@ -82,7 +84,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.79...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80...HEAD
+[0.80]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80
 [0.79]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.79
 [0.78]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.78
 [0.77]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.77
