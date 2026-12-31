@@ -256,4 +256,26 @@ public class FileSafetyTests : IDisposable
         Assert.False(service.RestoreBackup("", current));
         Assert.Null(service.UnrestoredFolder);
     }
+
+    [Fact]
+    public void PinnedGameProfilesStore_RoundTripsCaseInsensitiveAndUnpinsCleanly()
+    {
+        var store = new PinnedGameProfilesStore(root);
+        Assert.False(store.IsPinned("Cyberpunk 2077"));
+
+        Assert.True(store.SetPinned("Cyberpunk 2077", true));
+        Assert.True(store.SetPinned("Alan Wake 2", true));
+        Assert.True(store.IsPinned("cyberpunk 2077"));
+        Assert.Equal(2, store.GetPinnedSet().Count);
+
+        var reloaded = new PinnedGameProfilesStore(root);
+        Assert.True(reloaded.IsPinned("Alan Wake 2"));
+
+        Assert.True(reloaded.SetPinned("CYBERPUNK 2077", false));
+        Assert.False(reloaded.IsPinned("Cyberpunk 2077"));
+        Assert.Single(reloaded.GetPinnedSet());
+
+        Assert.True(reloaded.ClearAll());
+        Assert.Empty(reloaded.GetPinnedSet());
+    }
 }

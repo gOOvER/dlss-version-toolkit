@@ -14,4 +14,5 @@ using DLSSVersionToolkit.Core.Services;
 [JsonSerializable(typeof(OverrideBaseline))]
 [JsonSerializable(typeof(ProfileIndex))]
 [JsonSerializable(typeof(UpdateRunReport))]
+[JsonSerializable(typeof(PinnedGameProfiles))]
 internal partial class ToolkitJsonContext : JsonSerializerContext;

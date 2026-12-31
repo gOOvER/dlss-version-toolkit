@@ -259,9 +259,17 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     /// </summary>
     private readonly NvidiaOtaService _otaService = new();
     private readonly OtaPayloadDownloader _otaDownloader = new();
+    private readonly PinnedGameProfilesStore _pinnedProfiles = new();
 
     public string AppVersionDisplay { get; } =
         $"v{AppUpdateService.ToDisplayVersion(AppUpdateService.GetCurrentVersion())}";
+
+    // --- View navigation: Dashboard vs. Game Profiles manager ---
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDashboardView))]
+    private bool _isGameProfilesView;
+
+    public bool IsDashboardView => !IsGameProfilesView;
     private readonly OverrideResetService _resetService;
     private readonly UpdateRunReportManager _runReports = new();
 
@@ -2653,6 +2661,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
     [RelayCommand]
     private void ShowDashboard()
     {
+        IsGameProfilesView = false;
         var mainWindow = App.Current.MainWindow as MainWindow;
         if (mainWindow != null)
         {
@@ -2661,6 +2670,24 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
             mainWindow.ShowInTaskbar = true;
             mainWindow.Activate();
         }
+    }
+
+    [RelayCommand]
+    private void ShowGameProfiles()
+    {
+        IsGameProfilesView = true;
+        RefreshManagedGameProfiles();
+    }
+
+    [RelayCommand]
+    private void OpenGameProfile(string? gameName)
+    {
+        IsGameProfilesView = true;
+        RefreshManagedGameProfiles();
+        if (string.IsNullOrWhiteSpace(gameName)) return;
+        GameProfileSearchQuery = "";
+        SelectedGameProfile = ManagedGameProfiles.FirstOrDefault(
+            g => string.Equals(g.Name, gameName, StringComparison.OrdinalIgnoreCase));
     }
 
     // --- Games section (v0.0.47): profile names from the cached index, so the subject is
@@ -2753,10 +2780,204 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
         var unnamedCount = index.GameProfileNames.Count - _allNamedGameProfiles.Count;
 
         ApplyGameFilter();
+        RefreshManagedGameProfiles();
 
         UnnamedGameCount = unnamedCount;
         GamesFreshness =
             $"{_allNamedGameProfiles.Count} game(s) · indexed {index.IndexedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+    }
+
+    // --- Game Profile Manager (per-game DRS overrides + Update All pinning) ---
+    public sealed record GameProfileListItem(string Name, bool IsPinned);
+
+    public ObservableCollection<GameProfileListItem> ManagedGameProfiles { get; } = [];
+
+    [ObservableProperty]
+    private string _gameProfileSearchQuery = "";
+
+    partial void OnGameProfileSearchQueryChanged(string value) => RefreshManagedGameProfiles();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedGameProfile))]
+    private GameProfileListItem? _selectedGameProfile;
+
+    public bool HasSelectedGameProfile => SelectedGameProfile != null;
+
+    [ObservableProperty]
+    private DlssPreset _gameSrPreset = DlssPreset.Default;
+
+    [ObservableProperty]
+    private DlssPreset _gameRrPreset = DlssPreset.Default;
+
+    [ObservableProperty]
+    private DlssPreset _gameFgPreset = DlssPreset.Default;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GameFgMultiplierEnabled))]
+    private DlssgMode _gameFgMode = DlssgMode.Disabled;
+
+    [ObservableProperty]
+    private int _gameFgMultiplier = 2;
+
+    public bool GameFgMultiplierEnabled =>
+        !IsSavingGameProfile && (GameFgMode == DlssgMode.On || GameFgMode == DlssgMode.Dynamic);
+
+    [ObservableProperty]
+    private bool _gameProfilePinned = true;
+
+    [ObservableProperty]
+    private string _gameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GameFgMultiplierEnabled))]
+    private bool _isSavingGameProfile;
+
+    partial void OnSelectedGameProfileChanged(GameProfileListItem? value)
+    {
+        if (value == null)
+        {
+            GameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
+            return;
+        }
+        _ = LoadSelectedGameProfileAsync(value.Name);
+    }
+
+    private void RefreshManagedGameProfiles()
+    {
+        var selectedName = SelectedGameProfile?.Name;
+        var pinned = _pinnedProfiles.GetPinnedSet();
+        var query = GameProfileSearchQuery?.Trim();
+
+        IEnumerable<string> matches = string.IsNullOrEmpty(query)
+            ? _allNamedGameProfiles
+            : _allNamedGameProfiles.Where(n => n.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+        ManagedGameProfiles.Clear();
+        foreach (var name in matches)
+            ManagedGameProfiles.Add(new GameProfileListItem(name, pinned.Contains(name)));
+
+        if (selectedName != null)
+        {
+            var match = ManagedGameProfiles.FirstOrDefault(
+                g => string.Equals(g.Name, selectedName, StringComparison.OrdinalIgnoreCase));
+            if (match != null && !Equals(SelectedGameProfile, match))
+                SelectedGameProfile = match;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReloadGameProfileAsync()
+    {
+        if (SelectedGameProfile is { } item)
+            await LoadSelectedGameProfileAsync(item.Name);
+    }
+
+    private async Task LoadSelectedGameProfileAsync(string profileName)
+    {
+        GameProfileStatus = $"Reading '{profileName}' from NVIDIA driver...";
+        GameProfilePinned = _pinnedProfiles.IsPinned(profileName);
+        try
+        {
+            var settings = await _presetOverrideService.GetProfileSettingsAsync(profileName);
+            if (!string.Equals(SelectedGameProfile?.Name, profileName, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (!settings.Found)
+            {
+                GameProfileStatus = settings.ErrorMessage ?? $"Could not read '{profileName}'.";
+                return;
+            }
+
+            GameSrPreset = settings.SrPreset;
+            GameRrPreset = settings.RrPreset;
+            GameFgPreset = settings.FgPreset;
+            GameFgMode = settings.FgMode;
+            GameFgMultiplier = settings.FgMultiplier;
+            GameProfileStatus = GameProfilePinned
+                ? "Loaded from NVIDIA driver · Pinned (protected from Update All)"
+                : "Loaded from NVIDIA driver · Follows global Update All sweeps";
+        }
+        catch (Exception ex)
+        {
+            GameProfileStatus = $"Failed to read profile: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplyGameProfileAsync()
+    {
+        if (SelectedGameProfile is not { } item || IsSavingGameProfile) return;
+        IsSavingGameProfile = true;
+        GameProfileStatus = $"Applying settings to '{item.Name}'...";
+        try
+        {
+            var options = new PresetApplyOptions
+            {
+                EnableSuperResolution = true,
+                EnableRayReconstruction = true,
+                EnableFrameGeneration = true,
+                RayReconstructionPreset = GameRrPreset,
+                FrameGenerationPreset = GameFgPreset,
+                FrameGenerationMode = GameFgMode,
+                FrameGenerationMultiplier = GameFgMultiplier,
+                ApplyToAllGameProfiles = false,
+            };
+
+            var res = await _presetOverrideService.ApplyProfileSettingsAsync(item.Name, GameSrPreset, options);
+            if (!res.Success)
+            {
+                GameProfileStatus = res.ErrorMessage ?? "Apply failed.";
+                ThemedMessageBox.Show(res.ErrorMessage ?? "Could not update game profile.",
+                    "Game Profile Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _pinnedProfiles.SetPinned(item.Name, GameProfilePinned);
+            RefreshManagedGameProfiles();
+            GameProfileStatus = GameProfilePinned
+                ? $"Applied to '{item.Name}' in {res.ElapsedMs}ms · Pinned (protected from Update All). Restart the game to take effect."
+                : $"Applied to '{item.Name}' in {res.ElapsedMs}ms. Restart the game to take effect.";
+            ShowTransientStatus($"Updated profile '{item.Name}'.");
+        }
+        finally
+        {
+            IsSavingGameProfile = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ResetGameProfileAsync()
+    {
+        if (SelectedGameProfile is not { } item || IsSavingGameProfile) return;
+        var confirm = ThemedMessageBox.Show(
+            $"Reset '{item.Name}' back to its pre-toolkit baseline (or NVIDIA defaults) and unpin it?",
+            "Reset Game Profile", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        IsSavingGameProfile = true;
+        GameProfileStatus = $"Resetting '{item.Name}'...";
+        try
+        {
+            var res = await _presetOverrideService.ResetProfileToBaselineAsync(item.Name);
+            if (!res.Success)
+            {
+                GameProfileStatus = res.ErrorMessage ?? "Reset failed.";
+                ThemedMessageBox.Show(res.ErrorMessage ?? "Could not reset game profile.",
+                    "Game Profile Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _pinnedProfiles.SetPinned(item.Name, false);
+            GameProfilePinned = false;
+            RefreshManagedGameProfiles();
+            await LoadSelectedGameProfileAsync(item.Name);
+            GameProfileStatus = $"Reset '{item.Name}' to baseline and unpinned. Restart the game to take effect.";
+            ShowTransientStatus($"Reset profile '{item.Name}'.");
+        }
+        finally
+        {
+            IsSavingGameProfile = false;
+        }
     }
 
     private void ApplyGameFilter()

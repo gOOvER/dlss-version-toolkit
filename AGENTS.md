@@ -18,7 +18,7 @@ Hardcodet.NotifyIcon.Wpf, NvAPIWrapper.Net (DRS), SharpCompress.
 
 ```text
 src/
-├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 35 services
+├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 36 services
 │   ├── Models/                         # AppSettings, DlssPreset, OverrideManifest,
 │   │                                   #   UpdateRunReport, ScanResult, ...
 │   └── Services/

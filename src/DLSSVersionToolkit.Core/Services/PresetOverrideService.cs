@@ -88,6 +88,17 @@ public sealed record PresetApplyOptions
     public bool ApplyToAllGameProfiles { get; init; } = true;
 }
 
+/// <summary>Live DLSS DRS settings read from a single NVIDIA game profile.</summary>
+public sealed record GameProfileSettings(
+    string ProfileName,
+    bool Found,
+    DlssPreset SrPreset,
+    DlssPreset RrPreset,
+    DlssPreset FgPreset,
+    DlssgMode FgMode,
+    int FgMultiplier,
+    string? ErrorMessage = null);
+
 /// <summary>
 /// Reads and writes DLSS render preset overrides via the NVIDIA DRS (Driver Registry Settings) API.
 /// Requires nvapi64.dll from the NVIDIA driver and admin privileges for writing.
@@ -139,6 +150,19 @@ public interface IPresetOverrideService
     /// Checks whether the NVIDIA DRS API is available (i.e., NVIDIA drivers are installed).
     /// </summary>
     bool IsAvailable { get; }
+
+    /// <summary>Reads the current DLSS preset and Frame Generation settings of a single game profile.</summary>
+    Task<GameProfileSettings> GetProfileSettingsAsync(string profileName, CancellationToken ct = default) =>
+        Task.FromResult(new GameProfileSettings(profileName, false, DlssPreset.Default, DlssPreset.Default,
+            DlssPreset.Default, DlssgMode.Disabled, 2, "Not supported."));
+
+    /// <summary>Writes DLSS preset and Frame Generation settings to a single game profile (with baseline capture).</summary>
+    Task<PresetOverrideResult> ApplyProfileSettingsAsync(string profileName, DlssPreset srPreset, PresetApplyOptions options, CancellationToken ct = default) =>
+        Task.FromResult(new PresetOverrideResult(false, null, "Not supported."));
+
+    /// <summary>Restores a single game profile's managed DLSS settings back to its captured baseline (or NVIDIA defaults).</summary>
+    Task<PresetOverrideResult> ResetProfileToBaselineAsync(string profileName, CancellationToken ct = default) =>
+        Task.FromResult(new PresetOverrideResult(false, null, "Not supported."));
 }
 
 [SupportedOSPlatform("windows")]
@@ -146,8 +170,13 @@ public sealed class PresetOverrideService : IPresetOverrideService
 {
     private bool? _isAvailable;
     private readonly DrsBaselineStore _baseline;
+    private readonly PinnedGameProfilesStore _pinnedProfiles;
 
-    public PresetOverrideService(DrsBaselineStore? baseline = null) => _baseline = baseline ?? new DrsBaselineStore();
+    public PresetOverrideService(DrsBaselineStore? baseline = null, PinnedGameProfilesStore? pinnedProfiles = null)
+    {
+        _baseline = baseline ?? new DrsBaselineStore();
+        _pinnedProfiles = pinnedProfiles ?? new PinnedGameProfilesStore();
+    }
 
     public void EnsureDrsBaseline(bool trusted) => _baseline.EnsureCreated(trusted);
 
@@ -270,6 +299,7 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 //    so the slow path is paid at most once per driver version.
                 if (options.ApplyToAllGameProfiles)
                 {
+                    var pinned = _pinnedProfiles.GetPinnedSet();
                     var driverVersion = GetDriverVersionString();
                     var index = ProfileIndexStore.LoadValid(driverVersion);
 
@@ -281,6 +311,8 @@ public sealed class PresetOverrideService : IPresetOverrideService
                         for (int i = 0; i < names.Count; i++)
                         {
                             ct.ThrowIfCancellationRequested();
+                            if (pinned.Contains(names[i]))
+                                continue; // User pinned custom per-game settings; protect from global sweep.
                             try
                             {
                                 var profile = session.FindProfileByName(names[i]);
@@ -328,6 +360,8 @@ public sealed class PresetOverrideService : IPresetOverrideService
                                 var profileName = profile.Name;
                                 // Retry this game on the next run even if the driver rejects this write.
                                 indexedNames.Add(profileName);
+                                if (pinned.Contains(profileName))
+                                    continue; // User pinned custom per-game settings; protect from global sweep.
                                 CaptureBeforeFirstWrite(profile, profileName);
                                 ApplyToProfile(profile, presetValue, options);
                                 profilesUpdated++;
@@ -534,6 +568,174 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 return new PresetOverrideResult(false, null, $"Error restoring driver settings: {ex.Message}");
             }
         }, ct);
+    }
+
+    public async Task<GameProfileSettings> GetProfileSettingsAsync(string profileName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(profileName))
+            return new GameProfileSettings("", false, DlssPreset.Default, DlssPreset.Default, DlssPreset.Default, DlssgMode.Disabled, 2, "No profile selected.");
+
+        return await Task.Run(() =>
+        {
+            try
+            {
+                EnsureInitialized();
+                using var session = DriverSettingsSession.CreateAndLoad();
+                var profile = session.FindProfileByName(profileName);
+                if (profile is null || !profile.IsValid)
+                    return new GameProfileSettings(profileName, false, DlssPreset.Default, DlssPreset.Default,
+                        DlssPreset.Default, DlssgMode.Disabled, 2, $"Profile '{profileName}' was not found in the NVIDIA driver.");
+
+                static DlssPreset ReadPreset(DriverSettingsProfile p, uint enableId, uint presetId)
+                {
+                    var en = ReadEffectiveUint(p, enableId);
+                    if (en != DlssPresetSettingIds.OVERRIDE_ON)
+                        return DlssPreset.Default;
+                    var raw = ReadEffectiveUint(p, presetId);
+                    return raw is uint v ? PresetFromValue(v) : DlssPreset.Default;
+                }
+
+                var sr = ReadPreset(profile, DlssPresetSettingIds.SR_OVERRIDE_ENABLE, DlssPresetSettingIds.SR_RENDER_PRESET);
+                var rr = ReadPreset(profile, DlssPresetSettingIds.RR_OVERRIDE_ENABLE, DlssPresetSettingIds.RR_RENDER_PRESET);
+                var fg = ReadPreset(profile, DlssPresetSettingIds.FG_OVERRIDE_ENABLE, DlssPresetSettingIds.FG_RENDER_PRESET);
+
+                var rawMode = ReadEffectiveUint(profile, DlssPresetSettingIds.DLSSG_MODE);
+                var mode = rawMode is uint m && Enum.IsDefined(typeof(DlssgMode), m) ? (DlssgMode)m : DlssgMode.Disabled;
+
+                var multiplier = 2;
+                if (mode == DlssgMode.On && ReadEffectiveUint(profile, DlssPresetSettingIds.DLSSG_MULTI_FRAME_COUNT) is uint fixedCount)
+                    multiplier = Math.Clamp((int)fixedCount + 1, 2, 6);
+                else if (mode == DlssgMode.Dynamic && ReadEffectiveUint(profile, DlssPresetSettingIds.DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX) is uint dynCount)
+                    multiplier = Math.Clamp((int)dynCount + 1, 2, 6);
+
+                return new GameProfileSettings(profileName, true, sr, rr, fg, mode, multiplier);
+            }
+            catch (DllNotFoundException)
+            {
+                _isAvailable = false;
+                return new GameProfileSettings(profileName, false, DlssPreset.Default, DlssPreset.Default,
+                    DlssPreset.Default, DlssgMode.Disabled, 2, "NVIDIA driver not found (nvapi64.dll missing).");
+            }
+            catch (Exception ex)
+            {
+                return new GameProfileSettings(profileName, false, DlssPreset.Default, DlssPreset.Default,
+                    DlssPreset.Default, DlssgMode.Disabled, 2, $"Error reading profile: {ex.Message}");
+            }
+        }, ct);
+    }
+
+    public async Task<PresetOverrideResult> ApplyProfileSettingsAsync(
+        string profileName, DlssPreset srPreset, PresetApplyOptions options, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(profileName))
+            return new PresetOverrideResult(false, null, "No profile selected.");
+
+        return await Task.Run(() =>
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                EnsureInitialized();
+                using var session = DriverSettingsSession.CreateAndLoad();
+                var profile = session.FindProfileByName(profileName);
+                if (profile is null || !profile.IsValid)
+                    return new PresetOverrideResult(false, null, $"Profile '{profileName}' was not found in the NVIDIA driver.");
+
+                if (!TryCaptureBeforeFirstWrite(profile, profileName))
+                    return new PresetOverrideResult(false, null, $"Could not capture baseline for '{profileName}'.");
+
+                if (!_baseline.Flush())
+                    return new PresetOverrideResult(false, null,
+                        "Could not save the pre-change driver baseline (drs-baseline.json), so nothing was written.");
+
+                ApplyToProfile(profile, (uint)srPreset, options);
+                // Allow setting FG mode (e.g. Off for low-latency shooters) even when FG preset is Default.
+                if (options.FrameGenerationPreset == DlssPreset.Default && options.FrameGenerationMode != DlssgMode.Disabled)
+                    ApplyDlssgMode(profile, options);
+
+                session.Save();
+                sw.Stop();
+                return new PresetOverrideResult(true, srPreset, null, false, 1, 1, sw.ElapsedMilliseconds);
+            }
+            catch (NVIDIAApiException ex)
+            {
+                var permissionIssue = ex.Status == Status.InvalidUserPrivilege;
+                return new PresetOverrideResult(false, null,
+                    permissionIssue ? "Admin privileges required. Run as administrator." : $"NVIDIA API error: {ex.Status}",
+                    permissionIssue);
+            }
+            catch (DllNotFoundException)
+            {
+                _isAvailable = false;
+                return new PresetOverrideResult(false, null, "NVIDIA driver not found (nvapi64.dll missing).");
+            }
+            catch (Exception ex)
+            {
+                return new PresetOverrideResult(false, null, $"Error applying profile settings: {ex.Message}");
+            }
+        }, ct);
+    }
+
+    public async Task<PresetOverrideResult> ResetProfileToBaselineAsync(string profileName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(profileName))
+            return new PresetOverrideResult(false, null, "No profile selected.");
+
+        return await Task.Run(() =>
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                EnsureInitialized();
+                using var session = DriverSettingsSession.CreateAndLoad();
+                var profile = session.FindProfileByName(profileName);
+                if (profile is null || !profile.IsValid)
+                    return new PresetOverrideResult(false, null, $"Profile '{profileName}' was not found in the NVIDIA driver.");
+
+                var baseline = _baseline.Load();
+                var plan = DrsBaselineStore.PlanRestore(baseline, profileName);
+                if (plan.Count == 0)
+                    plan = DrsBaselineStore.ManagedSettingIds.Select(id => new DrsRestoreAction(id, null)).ToList();
+
+                var ok = RestoreProfile(profile, plan);
+                session.Save();
+                sw.Stop();
+                return ok
+                    ? new PresetOverrideResult(true, DlssPreset.Default, null, false, 1, 1, sw.ElapsedMilliseconds)
+                    : new PresetOverrideResult(false, null, $"Some settings on '{profileName}' could not be restored.", false, 0, 0, sw.ElapsedMilliseconds, ProfilesSkipped: 1);
+            }
+            catch (NVIDIAApiException ex)
+            {
+                var permissionIssue = ex.Status == Status.InvalidUserPrivilege;
+                return new PresetOverrideResult(false, null,
+                    permissionIssue ? "Admin privileges required. Run as administrator." : $"NVIDIA API error: {ex.Status}",
+                    permissionIssue);
+            }
+            catch (DllNotFoundException)
+            {
+                _isAvailable = false;
+                return new PresetOverrideResult(false, null, "NVIDIA driver not found (nvapi64.dll missing).");
+            }
+            catch (Exception ex)
+            {
+                return new PresetOverrideResult(false, null, $"Error resetting profile: {ex.Message}");
+            }
+        }, ct);
+    }
+
+    private static uint? ReadEffectiveUint(DriverSettingsProfile profile, uint settingId)
+    {
+        try
+        {
+            var setting = profile.GetSetting(settingId);
+            if (setting is null) return null;
+            var raw = setting.CurrentValue;
+            return raw is uint u ? u : Convert.ToUInt32(raw);
+        }
+        catch (NVIDIAApiException ex) when (ex.Status == Status.SettingNotFound)
+        {
+            return null;
+        }
     }
 
     /// <summary>

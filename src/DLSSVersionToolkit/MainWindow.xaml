@@ -237,7 +237,29 @@
                     <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <TextBlock Text="OVERVIEW" Style="{StaticResource NavGroupLabel}"/>
-                        <Button Style="{StaticResource NavButtonStyle}" Tag="active" Command="{Binding ShowDashboardCommand}" Content="▦   Dashboard"/>
+                        <Button Command="{Binding ShowDashboardCommand}" Content="▦   Dashboard">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDashboardView}" Value="True">
+                                            <Setter Property="Tag" Value="active"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Command="{Binding ShowGameProfilesCommand}" Content="🎮   Game Profiles"
+                                ToolTip="Inspect, customize and pin DLSS presets per game profile.">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGameProfilesView}" Value="True">
+                                            <Setter Property="Tag" Value="active"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ScanCommand}"
                                 IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}" Content="⟲   Rescan"/>
 
@@ -330,7 +352,9 @@
             </Border>
 
             <!-- MAIN CONTENT -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Background="{StaticResource CanvasBrush}">
+            <Grid Grid.Column="1" Background="{StaticResource CanvasBrush}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{StaticResource CanvasBrush}"
+                          Visibility="{Binding IsDashboardView, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Margin="0,0,0,20">
                     <!-- Page head -->
                     <Grid Margin="28,20,28,0">
@@ -780,11 +804,14 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Margin="0,0,6,6" Padding="10,4" CornerRadius="2"
+                                        <Button Margin="0,0,6,6" Padding="10,4" Cursor="Hand"
                                                 Background="{StaticResource Panel2Brush}"
-                                                BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
+                                                BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1"
+                                                Command="{Binding DataContext.OpenGameProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="Open this game in Game Profiles to inspect or customize its DLSS settings">
                                             <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource Text1Brush}"/>
-                                        </Border>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -838,6 +865,226 @@
                     </Border>
                 </StackPanel>
             </ScrollViewer>
+
+            <!-- GAME PROFILE MANAGER VIEW -->
+            <Grid Margin="28,20,28,20"
+                  Visibility="{Binding IsGameProfilesView, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Page head -->
+                <Grid Grid.Row="0" Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Game Profiles" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Text1Brush}"/>
+                        <TextBlock Text="Inspect and customize DLSS presets per game. Pinned profiles are protected during Update All."
+                                   FontSize="13" Foreground="{StaticResource Text3Brush}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="⚡  Re-index Games" Style="{StaticResource DarkButtonStyle}"
+                            VerticalAlignment="Center"
+                            Command="{Binding RebuildProfileIndexCommand}"/>
+                </Grid>
+
+                <!-- Two-column manager: searchable game list (left) + live DRS editor (right) -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: searchable game list -->
+                    <Border Grid.Column="0" Background="{StaticResource Panel1Brush}"
+                            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,8">
+                                <TextBox x:Name="ProfileManagerSearchBox"
+                                         Text="{Binding GameProfileSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Search game profiles"
+                                         FontSize="12" Padding="8,6"
+                                         Background="{StaticResource Panel2Brush}"
+                                         Foreground="{StaticResource Text1Brush}"
+                                         CaretBrush="{StaticResource Text1Brush}"
+                                         BorderBrush="{StaticResource HairlineStrongBrush}" BorderThickness="1"/>
+                                <TextBlock Text="Filter games…" FontSize="12" Padding="9,7"
+                                           Foreground="{StaticResource Text3Brush}"
+                                           IsHitTestVisible="False" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=ProfileManagerSearchBox}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                            <TextBlock Grid.Row="1" Text="{Binding GamesFreshness}" FontSize="10"
+                                       Foreground="{StaticResource Text3Brush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                            <ListBox Grid.Row="2"
+                                     ItemsSource="{Binding ManagedGameProfiles}"
+                                     SelectedItem="{Binding SelectedGameProfile}"
+                                     Background="{StaticResource CanvasBrush}"
+                                     BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="8,6"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Text1Brush}"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
+                                                       Foreground="{StaticResource Text1Brush}"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Margin="6,0,0,0" Padding="6,1" CornerRadius="2"
+                                                    Background="{StaticResource Panel2Brush}"
+                                                    BorderBrush="{StaticResource NvidiaGreenBrush}" BorderThickness="1"
+                                                    Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="PINNED" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource NvidiaGreenBrush}"/>
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Right: selected game DRS profile editor -->
+                    <Border Grid.Column="2" Background="{StaticResource Panel1Brush}"
+                            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="20">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedGameProfile.Name, FallbackValue='No game selected'}"
+                                           FontSize="18" FontWeight="Bold" Foreground="{StaticResource NvidiaGreenBrush}"/>
+                                <TextBlock Text="{Binding GameProfileStatus}" FontSize="12"
+                                           Foreground="{StaticResource Text2Brush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
+
+                                <StackPanel IsEnabled="{Binding HasSelectedGameProfile}">
+                                    <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
+                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
+                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
+                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
+                                                      MinWidth="160" FontSize="12"
+                                                      Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding GameFgMultiplier}"
+                                                      MinWidth="106" FontSize="12"
+                                                      Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                      IsEnabled="{Binding GameFgMultiplierEnabled}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <CheckBox IsChecked="{Binding GameProfilePinned}"
+                                              Content="Keep custom settings during Update All (Pin profile)"
+                                              FontSize="12" Foreground="{StaticResource Text1Brush}" Margin="0,0,0,18"/>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="✓  Apply to Game" Style="{StaticResource PrimaryButtonStyle}"
+                                                Command="{Binding ApplyGameProfileCommand}"
+                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                        <Button Content="↺  Reset Game" Style="{StaticResource DangerButtonStyle}" Margin="10,0,0,0"
+                                                Command="{Binding ResetGameProfileCommand}"
+                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                        <Button Content="⟳  Reload" Style="{StaticResource DarkButtonStyle}" Margin="10,0,0,0"
+                                                Command="{Binding ReloadGameProfileCommand}"
+                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </Grid>
+            </Grid>
         </Grid>
 
         <!-- ===== STATUS BAR ===== -->
