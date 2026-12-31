@@ -115,6 +115,22 @@ jobs:
       - name: Verify artifact checksum
         run: cd publish && sha256sum -c artifact.sha256 && sha256sum -c DLSSVersionToolkit.exe.sha256
 
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$TAG" '
+              $0 ~ "^## \\[" ver "\\]" { found=1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md > release-notes.md
+          fi
+          if [ ! -s release-notes.md ]; then
+            printf 'Release %s\n' "$GITHUB_REF_NAME" > release-notes.md
+          fi
+
       - name: Attach exe + checksum to release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
@@ -125,6 +141,7 @@ jobs:
           # The .sha256 file is verified by AppUpdateService.DownloadAndApplyAsync before
           # executing the downloaded exe (integrity gate — see v0.0.35.3). The runtimeconfig
           # is read by AppUpdateService.CheckForUpdateAsync before any download (v0.78).
+          body_path: release-notes.md
           files: |
             publish/DLSSVersionToolkit.exe
             publish/DLSSVersionToolkit.exe.sha256
