@@ -140,10 +140,11 @@ jobs:
           SHA=$(awk '{print tolower($1)}' publish/DLSSVersionToolkit.exe.sha256)
           [ "${#SHA}" -eq 64 ]
           VT_URL="https://www.virustotal.com/gui/file/${SHA}"
-          if [ -n "${VIRUSTOTAL_API_KEY:-}" ]; then
+          VT_KEY=$(printf '%s' "${VIRUSTOTAL_API_KEY:-}" | tr -d '\r\n ')
+          if [ -n "$VT_KEY" ]; then
             HTTP_CODE=$(curl -sS -o vt-response.json -w '%{http_code}' \
               -X POST "https://www.virustotal.com/api/v3/files" \
-              -H "x-apikey: ${VIRUSTOTAL_API_KEY}" \
+              -H "x-apikey: ${VT_KEY}" \
               -F "file=@publish/DLSSVersionToolkit.exe" || echo "000")
             echo "VirusTotal upload HTTP status: ${HTTP_CODE}"
             if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "409" ]; then
