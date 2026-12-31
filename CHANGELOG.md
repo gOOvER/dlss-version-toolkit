@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **VirusTotal Release Scan**: Automatically uploads the published `DLSSVersionToolkit.exe` to VirusTotal in `.github/workflows/release.yml` (via the `VIRUSTOTAL_API_KEY` repository secret) and appends the SHA-256 checksum and VirusTotal report link to the GitHub release notes.
+
 ## [0.80.1] - 2026-12-31
 
 ### Changed

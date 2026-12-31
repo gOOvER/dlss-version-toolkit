@@ -131,6 +131,35 @@ jobs:
             printf 'Release %s\n' "$GITHUB_REF_NAME" > release-notes.md
           fi
 
+      - name: Scan release executable with VirusTotal
+        shell: bash
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          set -euo pipefail
+          SHA=$(awk '{print tolower($1)}' publish/DLSSVersionToolkit.exe.sha256)
+          [ "${#SHA}" -eq 64 ]
+          VT_URL="https://www.virustotal.com/gui/file/${SHA}"
+          if [ -n "${VIRUSTOTAL_API_KEY:-}" ]; then
+            HTTP_CODE=$(curl -sS -o vt-response.json -w '%{http_code}' \
+              -X POST "https://www.virustotal.com/api/v3/files" \
+              -H "x-apikey: ${VIRUSTOTAL_API_KEY}" \
+              -F "file=@publish/DLSSVersionToolkit.exe" || echo "000")
+            echo "VirusTotal upload HTTP status: ${HTTP_CODE}"
+            if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "409" ]; then
+              {
+                printf '\n---\n### Verification\n'
+                printf -- '- **SHA-256:** `%s`\n' "$SHA"
+                printf -- '- **VirusTotal:** [View scan report](%s)\n' "$VT_URL"
+              } >> release-notes.md
+            else
+              echo "::warning::VirusTotal upload returned HTTP ${HTTP_CODE}; continuing release without blocking."
+            fi
+            rm -f vt-response.json
+          else
+            echo "VIRUSTOTAL_API_KEY secret not set; skipping VirusTotal scan."
+          fi
+
       - name: Attach exe + checksum to release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
