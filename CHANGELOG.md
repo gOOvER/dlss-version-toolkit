@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.80.3] - 2026-12-31
+
 ### Fixed
 - **App Update Visibility on Rescan**: Re-checks GitHub for newer toolkit releases on every **Rescan** (not only once at startup) and sends `Cache-Control: no-cache` on release checks so freshly published versions appear reliably.
 - **OTA Cache Filter Source Match**: Matched `OtaCacheScanner.SourceProduction` (`NGX_OTA`) and `OtaCacheScanner.SourceStaging` (`NGX_OTA_Staging`) instead of an outdated `"OtaCache"` prefix so legacy NVIDIA OTA cache rows are properly hidden by default and counted in the **Show older OTA cache** toggle.
@@ -106,7 +108,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.2...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.3...HEAD
+[0.80.3]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.3
 [0.80.2]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.2
 [0.80.1]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.1
 [0.80]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80
