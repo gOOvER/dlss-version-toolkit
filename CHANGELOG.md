@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.82] - 2026-12-31
+
 ### Added
 - **Game Profile Quick Presets & Pinned Filter**: Added one-click templates (**Quality / Path Tracing**, **Competitive / Low Latency**, **NVIDIA Default**), a **Pinned only** filter toggle, and JSON **Export / Import** for pinned game profiles.
 
@@ -126,7 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.81.0...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.82...HEAD
+[0.82]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.82
 [0.81.0]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.81.0
 [0.80.3]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.3
 [0.80.2]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.2
