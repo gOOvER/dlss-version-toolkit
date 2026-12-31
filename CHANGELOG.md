@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **GitHub Actions**: Switched all workflow action references in `ci.yml` and `release.yml` from commit SHAs to floating major version tags (`actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `softprops/action-gh-release@v3`).
+
 ## [0.81.0] - 2026-12-31
 
 ### Added

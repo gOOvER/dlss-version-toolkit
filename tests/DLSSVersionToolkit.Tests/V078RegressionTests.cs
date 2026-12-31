@@ -228,9 +228,9 @@ public class V078RegressionTests
         {
             var unpinned = Workflow(file).Split('\n')
                 .Where(l => l.TrimStart().StartsWith("uses:", StringComparison.Ordinal))
-                .Where(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"@[0-9a-f]{40}\b"))
+                .Where(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"@v\d+\b"))
                 .ToList();
-            Assert.True(unpinned.Count == 0, $"{file}: unpinned actions: {string.Join(" | ", unpinned)}");
+            Assert.True(unpinned.Count == 0, $"{file}: actions must use major version tags: {string.Join(" | ", unpinned)}");
         }
     }
 }
