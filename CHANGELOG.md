@@ -1,0 +1,89 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **Application Icon**: Multi-resolution Windows icon (`src/DLSSVersionToolkit/Assets/app.ico`, 16–256 px) embedded in the single-file executable, window title bar, taskbar, and system tray (`TaskbarIcon`).
+- **Opt-In NVIDIA OTA Payload Sync (`OtaUpdateService`)**: Wired verified NVIDIA OTA payload downloads (HTTPS only, published SHA-256 sidecar, x64 PE check, NVIDIA Corporation Authenticode verification) into **Update All** when both the OTA preference and redistribution acceptance are enabled in Settings.
+- **Games Filter**: Live search box above the **Your Games** section to filter indexed game profiles by name.
+- **JSON Source Generation (`ToolkitJsonContext`)**: Compile-time `System.Text.Json` serialization for `AppSettings`, `OverrideManifest`, `DrsBaseline`, `OverrideBaseline`, `ProfileIndex`, and `UpdateRunReport`.
+- **Release Guards (`tests/release-guards.sh`)**: Automated CI checks for release ancestry, version matching, and Winget/Scoop manifest integrity.
+
+### Changed
+- **Toolchain & Runtime (.NET 10)**: Upgraded all projects and CI workflows to `.NET 10` (`global.json` pinned to `10.0.403`) with `PublishReadyToRun` enabled for faster single-file startup.
+- **Parallel Scanning**: `ScanService.ScanAllAsync` now scans NGX/OTA cache, AnWave, and Streamline concurrently off the UI thread while preserving deterministic result ordering.
+- **.NET 10 Networking & Concurrency**: Switched all HTTP services to shared `SocketsHttpHandler` instances with `PooledConnectionLifetime` and `AutomaticDecompression = DecompressionMethods.All`; adopted `System.Threading.Lock`, `ConcurrentDictionary`, `[GeneratedRegex]`, `SHA256.HashData`/`HashDataAsync`, and `Convert.ToHexStringLower`.
+- **Auto-Updater Target**: Pointed `AppUpdateService` to `gOOvER/dlss-version-toolkit` releases.
+- **Dependencies**: Updated `SharpCompress` to `0.51.0`, `Microsoft.NET.Test.Sdk` to `18.13.0`, `coverlet.collector` to `10.1.1`, and `xunit.runner.visualstudio` to `4.0.2`.
+
+### Security
+- **Strict NVIDIA Authenticode Verification**: Hardened `WindowsAuthenticodeVerifier` to verify the full Windows trust policy (`WinVerifyTrust` with revocation and timestamp checks) and require certificate organization `O=NVIDIA Corporation`.
+- **Signed Downloads Across All Channels**: Enforced x64 PE + NVIDIA Authenticode verification on `DlssDownloadService`, `StreamlineDownloadService`, `AnWaveAutoService` DLL extraction, and `OtaPayloadDownloader` (upgraded from a 2-byte `MZ` check to full x64 PE header validation, rejecting ARM64 payloads).
+- **Atomic File Writes (`AtomicFile`)**: Rolled out `Flush(true)` + `File.Replace` across `SettingsService`, `OverrideManifestService`, `DrsBaselineStore`, `OverrideResetService`, `AnWaveAutoService`, `ProfileIndexStore`, `WhitelistService`, and `UpdateRunReport` so writes succeed even while readers hold handles on Windows.
+
+### Fixed
+- **Rollback & Backup Safety**: Preserved the oldest backup snapshot until a restore finishes, isolated rollback copies for whitelist (`.whitelist.bak`) and unlock (`.bak`), recovered displaced release folders before retrying restores, and rolled back interrupted DLL upgrades cleanly.
+- **Error Handling & Warnings**: Returned structured error results instead of throwing in `AnWaveAutoService.ExtractGlomFromCacheAsync`, corrected access-denied guidance on `nvngx_config.txt`, guarded `ShowTransientStatus`, and resolved all non-CA1416 compiler and test warnings (including `ThemedMessageBox` nullability).
+- **Long Paths & Numeric Versions**: Added Windows long-path support and numeric fallback parsing for DLL version resources containing build labels.
+
+### Removed
+- **Dead PowerShell Prototype (`001-dlss-version-checker`)**: Removed unused `src/DLSSVersion/*.psm1`, `src/DLSSVersion.psd1`, `src/DLSSVersion.psm1`, `check-dlss-versions.ps1`, `install.ps1`, `tests/DLSSVersion.Tests.ps1`, and `specs/001-dlss-version-checker/`.
+- **Unused C# Fields**: Removed dead constants/fields in `BackupService` and `StreamlineDownloadService`.
+
+## [0.79] - 2026-10-05
+
+### Fixed
+- `DrsBaselineStore.EnsureCreated` now throws `IOException` if writing the baseline to disk fails instead of silently keeping an in-memory-only baseline; startup surfaces the error naming `%APPDATA%\DLSSVersionToolkit`.
+- Indicator baseline capture runs in its own `try` block so a failure cannot mask DRS baseline creation.
+
+### Changed
+- Updated test packages (`coverlet.collector` 10.1.0, `Microsoft.NET.Test.Sdk` 18.10.1, `xunit.runner.visualstudio` 4.0.0).
+
+## [0.78] - 2026-10-05
+
+### Security
+- Split `release.yml` into a read-only `build` job and a separate `contents: write` `publish` job that re-verifies artifact SHA-256 checksums without running project code; pinned all GitHub Actions to full commit SHAs.
+
+### Added
+- Runtime-aware self-updater: publishes `DLSSVersionToolkit.runtimeconfig.json` alongside releases and refuses updates whose required `.NET` runtime is missing or unreadable.
+
+### Fixed
+- Progress status line now displays whenever non-empty and clears transient confirmations automatically (`ShowTransientStatus`).
+- Header status pill displays `NOT CHECKED` until all version feeds answer instead of claiming `UP TO DATE` before a scan or on a dead feed.
+- Removed dead code (`FileLogger.cs`, unused `Microsoft.Extensions.Logging` reference, unused ViewModel properties and converters).
+
+## [0.77] - 2026-10-05
+
+### Added
+- `DrsBaselineStore` to capture per-profile pre-toolkit DRS values lazily before first write so **Reset all overrides** restores original NVIDIA App presets where trusted.
+
+### Fixed
+- Per-feature preset gating: leaving SR at Default no longer skips RR/FG or turns them off.
+- Fixed `HasRunSteps` change notification so the **Last Run** panel appears reliably.
+- Reported failed `net start` calls instead of swallowing them in Debug logs.
+- Distinguished unreadable whitelist files (`WhitelistState.Unreadable`) from `Applied`.
+- Made AnWave archive downloads atomic with `Content-Length` validation.
+- Prevented background scan timer ticks from running mid-mutation.
+
+## [0.76] - 2026-09-23
+
+### Added
+- **Reset all overrides** action with pre-toolkit baseline capture and safety backup.
+- Live feed-health indicator and Settings snapshot with **Restore previous**.
+
+### Fixed
+- Added production OTA root candidate resolution (`d6e9b45e…` first) with visible feed-failure reporting.
+- Restricted Streamline SDK asset selection and extraction strictly to x64 (`AMD64` COFF machine verification).
+- Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
+- Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
+
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.79...HEAD
+[0.79]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.79
+[0.78]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.78
+[0.77]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.77
+[0.76]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.76
