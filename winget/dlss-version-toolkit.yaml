@@ -1,5 +1,5 @@
 PackageIdentifier: DLSSVersionToolkit.DLSSVersionToolkit
-PackageVersion: "0.79"
+PackageVersion: "0.80"
 PackageLocale: en-US
 PackageName: DLSS Version Toolkit
 Publisher: Scubamount
@@ -17,8 +17,8 @@ Tags:
 Installers:
   - InstallerType: portable
     Architecture: x64
-    InstallerUrl: https://github.com/scubamount/dlss-version-toolkit/releases/download/v0.79/DLSSVersionToolkit.exe
-    InstallerSha256: bb83e82e9ceee9f96ff6533769b7be6aa9032262edde2fc8af59505f80961370
+    InstallerUrl: https://github.com/gOOvER/dlss-version-toolkit/releases/download/v0.80/DLSSVersionToolkit.exe
+    InstallerSha256: db4de472a82a673df2d5ca247cb1d14a4aae7176a86c969281d63aa12d0eb896
     Dependencies:
       PackageDependencies:
         - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
