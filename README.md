@@ -19,7 +19,7 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
   <a href="https://github.com/gOOvER/dlss-version-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/gOOvER/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=76B900&label=latest" alt="Latest Release"></a>
   <a href="https://github.com/gOOvER/dlss-version-toolkit/releases"><img src="https://img.shields.io/github/downloads/gOOvER/dlss-version-toolkit/total?style=flat-square&labelColor=12181B&color=0078D4&label=Downloads" alt="Downloads"></a>
   <br>
-  <a href="https://www.virustotal.com/gui/file/c2683dde37565890b123f8f8ba5e950a2decf90fef48304da1438f62ed7137dd"><img src="https://img.shields.io/badge/VirusTotal-scanned-394EFF?style=flat-square&labelColor=12181B&logo=virustotal&logoColor=white" alt="VirusTotal"></a>
+  <a href="https://www.virustotal.com/gui/file/f2594950b09930f5a176925e204037295169b2071d195f51398913e134c9171c"><img src="https://img.shields.io/badge/VirusTotal-scanned-394EFF?style=flat-square&labelColor=12181B&logo=virustotal&logoColor=white" alt="VirusTotal"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-E05D44?style=flat-square&labelColor=12181B" alt="License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square&labelColor=12181B" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&labelColor=12181B&logo=dotnet&logoColor=white" alt=".NET 10">
