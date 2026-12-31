@@ -12,9 +12,10 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
 </p>
 
 <p align="center">
-  <a href="https://github.com/scubamount/dlss-version-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/scubamount/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=3D474D&label=latest" alt="Latest Release"></a>
-  <a href="https://github.com/scubamount/dlss-version-toolkit/releases"><img src="https://img.shields.io/github/downloads/scubamount/dlss-version-toolkit/total?style=flat-square&labelColor=12181B&color=3D474D" alt="Downloads"></a>
-  <a href="https://github.com/scubamount/dlss-version-toolkit"><img src="https://img.shields.io/github/stars/scubamount/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=3D474D" alt="Stars"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/ci.yml?branch=main&style=flat-square&labelColor=12181B&label=CI" alt="CI"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/gOOvER/dlss-version-toolkit/release.yml?branch=main&style=flat-square&labelColor=12181B&label=Release" alt="Release"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/gOOvER/dlss-version-toolkit?style=flat-square&labelColor=12181B&color=3D474D&label=latest" alt="Latest Release"></a>
+  <a href="https://github.com/gOOvER/dlss-version-toolkit/releases"><img src="https://img.shields.io/github/downloads/gOOvER/dlss-version-toolkit/total?style=flat-square&labelColor=12181B&color=3D474D&label=Downloads" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3D474D?style=flat-square&labelColor=12181B" alt="License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-3D474D?style=flat-square&labelColor=12181B" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-10.0-3D474D?style=flat-square&labelColor=12181B" alt=".NET 10">
@@ -26,7 +27,8 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
   <a href="#what-it-does">What It Does</a> ·
   <a href="#how-it-works">How It Works</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
-  <a href="#security">Security</a>
+  <a href="#security">Security</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ---
@@ -52,7 +54,7 @@ It is one `.exe` file and has no installer.
 ### Run the .exe (recommended)
 
 Download **`DLSSVersionToolkit.exe`** from the
-[latest release](https://github.com/scubamount/dlss-version-toolkit/releases/latest) and run it.
+[latest release](https://github.com/gOOvER/dlss-version-toolkit/releases/latest) and run it.
 It is a single file and has no installer. It requires the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
 (Windows shows a "Download it now" dialog if it is missing. You can also install it with
@@ -65,7 +67,7 @@ in the header. Click it to download, swap, and restart in place. You can turn th
 
 ```powershell
 # Requires the .NET 10 SDK specified in global.json
-git clone https://github.com/scubamount/dlss-version-toolkit.git
+git clone https://github.com/gOOvER/dlss-version-toolkit.git
 cd dlss-version-toolkit
 dotnet build src/DLSSVersionToolkit.sln --configuration Release
 dotnet publish src/DLSSVersionToolkit/DLSSVersionToolkit.csproj --configuration Release --self-contained false --runtime win-x64
@@ -103,7 +105,7 @@ A version is not proof of who signed the file. **Update All** makes changes.
 | **Export** | Save a snapshot of your DLSS setup as CSV or JSON |
 | **Advanced (manual)** | Import Local DLLs without a full run (Update All also offers it in its pre-flight dialog), SDK downloads into the cache without applying them, profile indexing, and under **More tools**: whitelist, unlock, export and NGX backups |
 | **DLSS Indicator** | Top-right toggle for NVIDIA's on-screen DLSS overlay, to check in-game which DLL and preset loaded |
-| **Your Games** | Lists the game profiles the driver knows for installed games |
+| **Your Games** | Lists the game profiles the driver knows for installed games, with a live search box to filter by game title |
 
 ### How versions are reported
 
@@ -180,7 +182,8 @@ The toolkit reads versions from these sources. Update All writes to NGX Release 
 ### The dashboard
 
 - **Current NGX** → **Latest available** version strip, with an up-to-date / update-available pill.
-- **Installed Versions** table: green highlights the newest build of each component across all sources; the 🔒 Override column marks locally-imported DLLs.
+- **Installed Versions** table: green highlights the newest build of each component across all sources; the 🔒 Override column marks locally-imported DLLs. Older legacy `NVIDIA OTA cache` rows are hidden by default and can be toggled on via **Show older OTA cache**.
+- **Native dark UI**: dark Windows title bar across all windows and dialogs, a two-column **Settings** window without scrolling, and a multi-resolution app icon in the window, taskbar, and system tray.
 - **Sidebar status card**: live dots for scan, AnWave (installed + version), whitelist (applied / not), and the DLSS override (active version / off).
 - **Feed health**: when GitHub or NVIDIA's OTA feed did not answer, a warning under LATEST AVAILABLE names it and the pill reads **NOT CHECKED** instead of claiming up to date.
 
@@ -191,7 +194,7 @@ The toolkit reads versions from these sources. Update All writes to NGX Release 
 3. **Unlock**: flips `IsOpsSupported` on games the NVIDIA App reports as "not supported" (backs up `ApplicationStorage.json` first)
 4. **Preset sweep**: tries to write your SR / RR / FG presets, FG mode and multiplier to the base profile and all game profiles. It skips missing or invalid profiles. Each feature is handled on its own: a feature left at Default is not written at all, so overrides you set in the NVIDIA App for it stay as they are. The step runs whenever any one of the three has a preset. Profiles the driver refuses are counted and reported
 5. **Streamline**: downloads the Streamline SDK (size-verified) and syncs it to NGX first: it is the comprehensive source, carrying Frame Generation, Ray Reconstruction and DeepDVC DLLs
-6. **DLSS SDK**: downloads the latest official SDK from NVIDIA/DLSS (skipped if cached) and lays its newer Super Resolution DLL on top
+6. **DLSS SDK & optional NVIDIA OTA**: downloads the latest official SDK from NVIDIA/DLSS (skipped if cached) and lays its newer Super Resolution DLL on top. If you opted into NVIDIA OTA downloads and accepted the redistribution terms in Settings, `OtaUpdateService` also pulls any strictly newer, SHA-256- and Authenticode-verified component DLLs from NVIDIA's OTA CDN
 7. **Sync**: copies to NGX Release with a verified backup + automatic rollback; if the version is unchanged but any canonical component DLL that the source actually provides is missing, it is recreated
 8. **Local overrides**: imports from the pre-flight selection, then re-asserts previously-imported DLLs unless the channel has shipped something newer
 9. **AnWave**: installs it if missing, then applies the updated DLLs
@@ -216,12 +219,14 @@ Defense-in-depth for every file operation:
   alongside it. To undo either edit, copy the corresponding backup over `ApplicationStorage.json`.
   Whitelist also changes `fingerprint.db` without backing it up. Reset does not undo these edits.
 - **Pre-flight checks**: network, disk space, and write access verified before any download or sync
-- **PE header verification**: checks the MZ and PE markers and x64 machine type before copy. This is not a publisher signature check.
+- **PE header & NVIDIA Authenticode verification**: downloaded SDK, Streamline, AnWave, and OTA DLLs are verified to be valid x64 (`AMD64`) PE images and signed by **`O=NVIDIA Corporation`** via Windows trust policy (`WinVerifyTrust` with revocation and timestamp checks) before caching or installation
+- **Atomic file writes (`AtomicFile`)**: settings, baselines, override manifests, profile indices, run reports, whitelist edits, and `nvngx_config.txt` use flush-to-disk + `File.Replace` so updates succeed cleanly even while readers hold handles on Windows
 - **Post-copy validation**: file sizes verified after copy to catch truncated binaries; a copy that fails verification is deleted and reported, never counted as applied
 - **Local import integrity**: imported DLLs recorded with SHA-256 hashes; the manifest re-verifies the bytes on disk, so out-of-app edits are detected
 - **Backup + rollback**: each NGX Release sync makes a backup before copying and attempts a restore if copying fails. Close any running games before restoring.
 - **Long path support**: backup copies over 240 chars use the `\\?\` prefix
-- **SharpCompress 0.50.11**: includes the fix for CVE-2026-44788 in `WriteToDirectory` (fixed in 0.48.0)
+- **SharpCompress 0.51.0**: includes the fix for CVE-2026-44788 in `WriteToDirectory` (fixed in 0.48.0)
+- **VirusTotal release scanning**: every tagged GitHub release automatically uploads `DLSSVersionToolkit.exe` to VirusTotal and appends both the SHA-256 checksum and the permanent VirusTotal scan link to the release notes
 
 The in-app auto-updater is opt-out, never silent: it downloads a size-verified exe whose
 published `.sha256` checksum must match, swaps it in place with rollback on failure, and prompts
@@ -266,15 +271,15 @@ dlss-version-toolkit/
 │   │   ├── MainWindow.xaml           # Sidebar-dashboard UI
 │   │   └── App.xaml                  # Theme, styles, startup
 │   └── DLSSVersionToolkit.sln
-├── tests/DLSSVersionToolkit.Tests/   # xUnit tests (596), including gates that pin doc claims,
+├── tests/DLSSVersionToolkit.Tests/   # xUnit tests (651), including gates that pin doc claims,
 │                                     # bug-class regressions, and UI accessibility in CI
-└── .github/workflows/                # ci.yml (build+test on push/PR) · release.yml (tag → exe; read-only build job, separate publish job)
+└── .github/workflows/                # ci.yml (build+test on push/PR) · release.yml (tag → exe + VirusTotal + changelog)
 ```
 
-The single-file `DLSSVersionToolkit.exe` (~4.4 MB, framework-dependent) is built and tested by CI on every
+The single-file `DLSSVersionToolkit.exe` (~10.8 MB, ReadyToRun, framework-dependent) is built and tested by CI on every
 `v*` tag and attached to the GitHub release. It is **not** committed to the repo.
 
-**Built with:** .NET 10 + WPF · CommunityToolkit.Mvvm · Hardcodet.NotifyIcon.Wpf ·
+**Built with:** .NET 10 + WPF (ReadyToRun, `System.Text.Json` Source Generation, `SocketsHttpHandler`) · CommunityToolkit.Mvvm · Hardcodet.NotifyIcon.Wpf ·
 NvAPIWrapper.Net (DRS preset overrides) · SharpCompress.
 
 ---
