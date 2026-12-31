@@ -741,15 +741,32 @@
                         <TextBlock Text="YOUR GAMES" FontSize="12" FontWeight="SemiBold"
                                    VerticalAlignment="Center"
                                    Foreground="{StaticResource Text2Brush}"/>
-                        <TextBox Grid.Column="1"
-                                 Text="{Binding GameSearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="Filter indexed games by name"
-                                 FontSize="11" Padding="8,4"
-                                 Background="{StaticResource Panel2Brush}"
-                                 Foreground="{StaticResource Text1Brush}"
-                                 CaretBrush="{StaticResource Text1Brush}"
-                                 BorderBrush="{StaticResource HairlineBrush}"
-                                 BorderThickness="1"/>
+                        <Grid Grid.Column="1">
+                            <TextBox x:Name="GameSearchBox"
+                                     Text="{Binding GameSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Filter indexed games by name"
+                                     AutomationProperties.Name="Filter indexed games"
+                                     FontSize="11" Padding="8,4"
+                                     Background="{StaticResource Panel2Brush}"
+                                     Foreground="{StaticResource Text1Brush}"
+                                     CaretBrush="{StaticResource Text1Brush}"
+                                     BorderBrush="{StaticResource HairlineStrongBrush}"
+                                     BorderThickness="1"/>
+                            <TextBlock Text="Filter games…" FontSize="11" Padding="9,5"
+                                       Foreground="{StaticResource Text3Brush}"
+                                       IsHitTestVisible="False" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=GameSearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
                     </Grid>
                     <Border Margin="28,0,28,0" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2">
                         <StackPanel>
