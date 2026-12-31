@@ -87,10 +87,15 @@ public class AnWaveAutoService : IAnWaveAutoService
     private static readonly string CacheDir;
     private static readonly string InstallDir;
     private static readonly string ConfigFilePath;
+    private readonly IAuthenticodeVerifier _authenticode;
 
     private string? _installedPath;
     private string? _glomVersion;
     private string? _dllVersion;
+
+    public AnWaveAutoService() : this(new WindowsAuthenticodeVerifier()) { }
+
+    internal AnWaveAutoService(IAuthenticodeVerifier authenticode) => _authenticode = authenticode;
 
     private const string GlomRepoApi = "https://api.github.com/repos/SimonMacer/AnWave/releases/tags/AnWave-DLSS";
     private static readonly Regex GlomVersionRegex = new(
@@ -104,7 +109,12 @@ public class AnWaveAutoService : IAnWaveAutoService
         InstallDir = Path.Combine(appData, "DLSSVersionToolkit", "AnWave");
         ConfigFilePath = NgxPathResolver.GetConfigFilePath();
 
-        var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(120) };
     }
 
@@ -328,13 +338,13 @@ progress?.Report(30);
 			System.IO.Compression.ZipFile.ExtractToDirectory(ngxZipPath, dllTmpDir, true);
 
         var mainDll = Directory.EnumerateFiles(dllTmpDir, "nvngx_dlss.dll", SearchOption.AllDirectories)
-            .FirstOrDefault(OperationGuard.VerifyDllSignature);
+            .FirstOrDefault(dll => OperationGuard.VerifyDllSignature(dll) && _authenticode.Verify(dll).IsValid);
         if (mainDll == null)
-            return new AnWaveSetupResult { Success = false, ErrorMessage = "No valid x64 nvngx_dlss.dll in the downloaded package." };
+            return new AnWaveSetupResult { Success = false, ErrorMessage = "No valid NVIDIA-signed x64 nvngx_dlss.dll in the downloaded package." };
         var folder = Path.GetDirectoryName(mainDll)!;
         foreach (var dll in Directory.EnumerateFiles(folder, "nvngx_*.dll"))
         {
-            if (!OperationGuard.VerifyDllSignature(dll)) continue;
+            if (!OperationGuard.VerifyDllSignature(dll) || !_authenticode.Verify(dll).IsValid) continue;
             var dest = Path.Combine(InstallDir, Path.GetFileName(dll));
             OperationGuard.CopyVerified(dll, dest);
             copiedDlls.Add(dest);
@@ -369,10 +379,13 @@ progress?.Report(30);
         var dllBytesVersion = DllVersionReader.ReadDlssVersionFromFolder(InstallDir);
         _dllVersion = string.IsNullOrEmpty(dllBytesVersion) ? urlVersion : dllBytesVersion;
         if (string.IsNullOrEmpty(_dllVersion))
-            throw new InvalidOperationException(
-                "Could not determine the DLSS version from the downloaded DLLs (and no release-tag " +
-                "fallback was available). The DLLs were copied but the override was not written.");
- WriteNgXConfig(_dllVersion);
+            return new AnWaveSetupResult
+            {
+                Success = false,
+                ErrorMessage = "Could not determine the DLSS version from the downloaded DLLs (and no release-tag " +
+                    "fallback was available). The DLLs were copied but the override was not written."
+            };
+        WriteNgXConfig(_dllVersion);
 
         progress?.Report(100);
 
@@ -687,13 +700,13 @@ app_E658700 = {version}
 app_E658703_force = 1
 app_E658703 = {version}
 {pluginSections}";
-            File.WriteAllText(ConfigFilePath, config);
+            AtomicFile.WriteAllText(ConfigFilePath, config);
         }
         catch (UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
-                "Administrator access is required to activate the DLSS Override. " +
-                "Restart the app as Administrator and try again.");
+                "Could not write nvngx_config.txt (access denied). Close any running game or overlay " +
+                "holding NGX files open and try again.");
         }
     }
 

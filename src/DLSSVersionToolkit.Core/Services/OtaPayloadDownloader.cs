@@ -57,12 +57,18 @@ public class OtaPayloadDownloader
     /// </summary>
     public const string GenericPayloadFile = "160_E658700.bin";
 
+    private static readonly HttpClient DefaultHttp = new(new SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    }) { Timeout = TimeSpan.FromMinutes(10) };
+
     private readonly HttpClient _http;
     private readonly IAuthenticodeVerifier _authenticode;
 
     public OtaPayloadDownloader(HttpClient? http = null, IAuthenticodeVerifier? authenticode = null)
     {
-        _http = http ?? new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        _http = http ?? DefaultHttp;
         _authenticode = authenticode ?? new WindowsAuthenticodeVerifier();
     }
 
@@ -78,9 +84,10 @@ public class OtaPayloadDownloader
     }
 
     public static string BuildPayloadUrl(OtaChannel channel, string component, string version,
-        string fileName = GenericPayloadFile) =>
-        string.Format(PayloadUrlTemplate, NvidiaOtaService.RootFor(channel), component,
-            PackVersion(version), fileName);
+        string fileName = GenericPayloadFile, string? channelRoot = null) =>
+        string.Format(PayloadUrlTemplate,
+            string.IsNullOrWhiteSpace(channelRoot) ? NvidiaOtaService.RootFor(channel) : channelRoot,
+            component, PackVersion(version), fileName);
 
     /// <summary>
     /// The single predicate governing whether any OTA payload may be fetched. Both the
@@ -108,7 +115,8 @@ public class OtaPayloadDownloader
         string destinationPath,
         OtaChannel channel = OtaChannel.Production,
         AppSettings? settings = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? channelRoot = null)
     {
         var result = new OtaDownloadResult
         {
@@ -127,7 +135,7 @@ public class OtaPayloadDownloader
             return result;
         }
 
-        var url = BuildPayloadUrl(channel, component, version);
+        var url = BuildPayloadUrl(channel, component, version, GenericPayloadFile, channelRoot);
 
         if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
@@ -172,10 +180,10 @@ public class OtaPayloadDownloader
                 return result;
             }
 
-            // 4. Must actually be a PE image — catches an HTTP 200 error page.
-            if (!await IsPeImageAsync(temp, ct))
+            // 4. Must actually be an x64 PE image — catches an HTTP 200 error page and wrong-arch binaries.
+            if (!OperationGuard.VerifyDllSignature(temp))
             {
-                result.Error = "Payload is not a PE image.";
+                result.Error = "Payload is not a PE image (expected x64).";
                 SafeDelete(temp);
                 return result;
             }
@@ -230,17 +238,8 @@ public class OtaPayloadDownloader
     private static async Task<string> ComputeSha256Async(string path, CancellationToken ct)
     {
         await using var stream = File.OpenRead(path);
-        using var sha = SHA256.Create();
-        var hash = await sha.ComputeHashAsync(stream, ct);
-        return Convert.ToHexString(hash).ToLowerInvariant();
-    }
-
-    private static async Task<bool> IsPeImageAsync(string path, CancellationToken ct)
-    {
-        await using var stream = File.OpenRead(path);
-        var header = new byte[2];
-        var read = await stream.ReadAsync(header.AsMemory(0, 2), ct);
-        return read == 2 && header[0] == (byte)'M' && header[1] == (byte)'Z';
+        var hash = await SHA256.HashDataAsync(stream, ct);
+        return Convert.ToHexStringLower(hash);
     }
 
     private static void SafeDelete(string path)

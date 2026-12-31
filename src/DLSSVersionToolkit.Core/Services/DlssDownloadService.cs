@@ -56,7 +56,12 @@ public class DlssDownloadService : IDlssDownloadService
 
     static DlssDownloadService()
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(120) };
     }
 
@@ -69,7 +74,7 @@ public class DlssDownloadService : IDlssDownloadService
     // launch (auto-scan) and previously hit the GitHub API each time — wasteful and prone to
     // rate-limiting / offline failures on the startup hot path. Cache the result for a TTL so
     // repeated scans within a session reuse it. Cleared implicitly when the process exits.
-    private readonly object _releaseCacheLock = new();
+    private readonly Lock _releaseCacheLock = new();
     private List<DlssRelease>? _cachedReleases;
     private DateTime _cachedReleasesAt = DateTime.MinValue;
     private static readonly TimeSpan ReleaseCacheTtl = TimeSpan.FromMinutes(30);

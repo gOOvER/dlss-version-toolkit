@@ -87,7 +87,7 @@ public class V078RegressionTests
 
     // ---- End to end through CheckForUpdateAsync -----------------------------------------
 
-    private const string Api = "https://api.github.com/repos/scubamount/dlss-version-toolkit/releases/latest";
+    private const string Api = "https://api.github.com/repos/gOOvER/dlss-version-toolkit/releases/latest";
     private const string Exe = "https://updates.example.com/DLSSVersionToolkit.exe";
     private const string Sha = "https://updates.example.com/DLSSVersionToolkit.exe.sha256";
     private const string Cfg = "https://updates.example.com/DLSSVersionToolkit.runtimeconfig.json";

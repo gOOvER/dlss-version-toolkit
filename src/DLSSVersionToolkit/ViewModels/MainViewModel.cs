@@ -258,6 +258,7 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     /// the parser and comparator as pure functions.
     /// </summary>
     private readonly NvidiaOtaService _otaService = new();
+    private readonly OtaPayloadDownloader _otaDownloader = new();
     private readonly OverrideResetService _resetService;
     private readonly UpdateRunReportManager _runReports = new();
 
@@ -402,9 +403,16 @@ catch (Exception ex) { Debug.WriteLine($"Override baseline capture failed (non-f
     /// </summary>
     private async void ShowTransientStatus(string text)
     {
-        DownloadStatus = text;
-        await Task.Delay(TimeSpan.FromSeconds(4));
-        if (DownloadStatus == text) DownloadStatus = "";
+        try
+        {
+            DownloadStatus = text;
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            if (DownloadStatus == text) DownloadStatus = "";
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"ShowTransientStatus failed (non-fatal): {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -1812,6 +1820,21 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
             else
                 _runReports.Add("DLSS SDK", "ok", syncDetail);
 
+            // Step 2-OTA: Optional verified downloads from NVIDIA's OTA CDN when user opted in AND accepted
+            // redistribution terms. Pulls only components strictly newer than the GitHub SDK just synced.
+            if (OtaPayloadDownloader.IsDownloadPermitted(settings))
+            {
+                DownloadStatus = "Checking NVIDIA OTA payloads...";
+                var otaUpdater = new OtaUpdateService(_otaService, _otaDownloader, _upgradeService, _versionComparer);
+                var otaResult = await otaUpdater.SyncNewerFromOtaAsync(settings, ngxBase, ngxOp.TargetPath);
+                if (otaResult.AnyApplied)
+                    _runReports.Add("NVIDIA OTA", otaResult.Warnings.Count > 0 ? "warn" : "ok",
+                        string.Join(", ", otaResult.Updated) +
+                        (otaResult.Warnings.Count > 0 ? $"; {string.Join("; ", otaResult.Warnings)}" : ""));
+                else if (otaResult.Warnings.Count > 0)
+                    _runReports.Add("NVIDIA OTA", "warn", string.Join("; ", otaResult.Warnings));
+            }
+
             // Step 2a: Import local DLLs, when the pre-flight dialog asked for it. This runs AFTER
             // the SDK sync so the user's files land on top of whatever the channel just installed,
             // and BEFORE the re-assert below so DLLs imported in this very run are already in the
@@ -2620,7 +2643,13 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
 
     // --- Games section (v0.0.47): profile names from the cached index, so the subject is
     //     the user's games, not the plumbing inventory. Staleness is disclosed, not hidden.
+    private List<string> _allNamedGameProfiles = [];
     public ObservableCollection<string> GameProfiles { get; } = new();
+
+    [ObservableProperty]
+    private string _gameSearchQuery = "";
+
+    partial void OnGameSearchQueryChanged(string value) => ApplyGameFilter();
 
     // GamesFreshness MUST raise PropertyChanged. It was a plain auto-property, so
     // RefreshGamesSection() updated the backing value and WPF never re-read them — the initial
@@ -2643,6 +2672,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
     private void RefreshGamesSection()
     {
         var index = ProfileIndexStore.LoadRaw();
+        _allNamedGameProfiles.Clear();
         GameProfiles.Clear();
         if (index == null || index.GameProfileNames.Count == 0)
         {
@@ -2654,18 +2684,28 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
         // NVIDIA's predefined profile set includes entries whose Name IS a raw hex identifier
         // (e.g. "0x0C41:0x0382"). They are real profiles, but showing ~40 of them buries the
         // handful of actual game titles. Titles first; the rest become one disclosure line.
-        var named = index.GameProfileNames
+        _allNamedGameProfiles = index.GameProfileNames
             .Where(n => !ProfileIndexStore.IsUnnamedProfileName(n))
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var unnamedCount = index.GameProfileNames.Count - named.Count;
+        var unnamedCount = index.GameProfileNames.Count - _allNamedGameProfiles.Count;
 
-        foreach (var name in named.Take(40))
-            GameProfiles.Add(name);
+        ApplyGameFilter();
 
         UnnamedGameCount = unnamedCount;
         GamesFreshness =
-            $"{named.Count} game(s) · indexed {index.IndexedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+            $"{_allNamedGameProfiles.Count} game(s) · indexed {index.IndexedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+    }
+
+    private void ApplyGameFilter()
+    {
+        GameProfiles.Clear();
+        var query = GameSearchQuery?.Trim();
+        IEnumerable<string> matches = string.IsNullOrEmpty(query)
+            ? _allNamedGameProfiles
+            : _allNamedGameProfiles.Where(n => n.Contains(query, StringComparison.OrdinalIgnoreCase));
+        foreach (var name in matches.Take(40))
+            GameProfiles.Add(name);
     }
 
     // --- Run report drawer + backups (v0.0.47). The report manager lives on the VM so the

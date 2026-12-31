@@ -1,4 +1,4 @@
-﻿# dlss-version-toolkit Development Guidelines
+# dlss-version-toolkit Development Guidelines
 
 Hand-maintained. Last updated: 2026-12-30 (v0.80).
 
@@ -14,15 +14,11 @@ Hand-maintained. Last updated: 2026-12-30 (v0.80).
 framework-dependent (needs the .NET 10 Desktop Runtime), C# core logic, CommunityToolkit.Mvvm,
 Hardcodet.NotifyIcon.Wpf, NvAPIWrapper.Net (DRS), SharpCompress.
 
-`src/DLSSVersion/*.psm1`, `src/DLSSVersion.psd1`, `src/DLSSVersion.psm1`, `check-dlss-versions.ps1` and `install.ps1` are the **dead**
-`001-dlss-version-checker` PowerShell module. Not in `DLSSVersionToolkit.sln`, not built by CI,
-not referenced by the README. Nothing reads them. Treat as removable, not as a supported path.
-
 ## Project Structure
 
 ```text
 src/
-├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 34 services
+├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 35 services
 │   ├── Models/                         # AppSettings, DlssPreset, OverrideManifest,
 │   │                                   #   UpdateRunReport, ScanResult, ...
 │   └── Services/
@@ -44,7 +40,6 @@ src/
 │   ├── Converters/
 │   ├── MainWindow.xaml                  # sidebar-dashboard UI
 │   └── App.xaml                         # theme, styles, startup
-├── DLSSVersion/                         # DEAD PowerShell module (see above)
 └── DLSSVersionToolkit.sln               # 3 projects: Core, app, Tests
 
 tests/
@@ -91,9 +86,9 @@ spending a CI round-trip:** port its predicate to Python, run it against
   (additive — never remove old keys).
 - **Dialogs**: `SizeToContent` + `CanResize` with minimums. Never a fixed pixel size — that was the
   v0.0.48 DPI bug.
-- **Tests**: separate assembly, no `InternalsVisibleTo`, so helpers under test must be `public`.
-  Test files are not one-class-per-file — `search_files "class <Name>"` before adding a test class
-  or you get a CS0101 collision.
+- **Tests**: separate assembly with `InternalsVisibleTo` from Core (helpers under test may be
+  `public` or `internal`). Test files are not one-class-per-file — `search_files "class <Name>"`
+  before adding a test class or you get a CS0101 collision.
 
 ## Standing lessons
 

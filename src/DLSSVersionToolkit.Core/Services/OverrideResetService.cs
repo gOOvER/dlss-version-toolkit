@@ -1,6 +1,7 @@
 namespace DLSSVersionToolkit.Core.Services;
 
 using System.Text.Json;
+using DLSSVersionToolkit.Core.Models;
 
 /// <summary>
 /// What the machine looked like before this app changed anything (v0.76). Captured once, at the
@@ -85,7 +86,7 @@ public sealed class OverrideResetService
         try
         {
             if (!File.Exists(BaselinePath)) return null;
-            return JsonSerializer.Deserialize<OverrideBaseline>(File.ReadAllText(BaselinePath));
+            return JsonSerializer.Deserialize(File.ReadAllText(BaselinePath), ToolkitJsonContext.Default.OverrideBaseline);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -135,7 +136,7 @@ public sealed class OverrideResetService
         };
 
         Directory.CreateDirectory(_appDataRoot);
-        File.WriteAllText(BaselinePath, JsonSerializer.Serialize(baseline, new JsonSerializerOptions { WriteIndented = true }));
+        AtomicFile.WriteAllText(BaselinePath, JsonSerializer.Serialize(baseline, ToolkitJsonContext.Default.OverrideBaseline));
         return true;
     }
 
@@ -177,7 +178,7 @@ public sealed class OverrideResetService
         {
             if (baseline?.NgxConfigText is { } original)
             {
-                File.WriteAllText(_configPath, original);
+                AtomicFile.WriteAllText(_configPath, original);
                 result.Steps.Add(new ResetStep("Override config", true,
                     "nvngx_config.txt restored to the version from before this app changed it"));
             }
@@ -204,7 +205,7 @@ public sealed class OverrideResetService
         catch (UnauthorizedAccessException)
         {
             result.Steps.Add(new ResetStep("Override config", false,
-                "Administrator access is required to change nvngx_config.txt. Restart the app as Administrator."));
+                "Could not modify nvngx_config.txt (access denied). Close any running game or overlay holding NGX files open and retry."));
         }
         catch (IOException ex)
         {

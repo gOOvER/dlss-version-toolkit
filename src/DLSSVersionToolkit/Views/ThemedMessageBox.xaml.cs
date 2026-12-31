@@ -93,7 +93,8 @@ public partial class ThemedMessageBox : Window
             var dep = (System.Windows.DependencyObject)snd!;
             while (dep is not null && dep is not Window)
                 dep = System.Windows.Media.VisualTreeHelper.GetParent(dep);
-            ((ThemedMessageBox)dep)._CloseWith(result);
+            if (dep is ThemedMessageBox box)
+                box._CloseWith(result);
         };
         return b;
     }

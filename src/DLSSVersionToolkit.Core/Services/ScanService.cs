@@ -59,42 +59,81 @@ public class ScanService : IScanService
         // (HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore|NGX) → default filesystem paths.
         // Centralized in NgxPathResolver (v0.0.38) so scan/sync/AnWave probe identically.
         var ngxCandidates = NgxPathResolver.GetCandidatePaths(explicitNgxPath);
-
         result.NgxPathsChecked = ngxCandidates;
 
-        // Scan each NGX path — deduplicate by source name (first found wins).
-        // v0.0.57: scan failures land in result.Errors instead of dying in Debug.WriteLine;
-        // an empty grid must never be the only symptom.
-        var scanErrors = new List<string>();
-        foreach (var path in OrderForRowScan(ngxCandidates, NgxPathResolver.GetWritableBase(explicitNgxPath)))
+        // Run independent filesystem scans concurrently off the calling thread so startup/rescan
+        // stays responsive, then merge results in deterministic order (NGX -> OTA cache -> AnWave -> Streamline).
+        var ngxTask = Task.Run(() =>
         {
-            var entries = _ngxScanner.Scan(path, scanErrors);
-            foreach (var entry in entries)
+            var sources = new List<DLSSVersionEntry>();
+            var scanErrors = new List<string>();
+            foreach (var path in OrderForRowScan(ngxCandidates, NgxPathResolver.GetWritableBase(explicitNgxPath)))
             {
-                if (!result.Sources.Any(s => s.Source == entry.Source))
-                    result.Sources.Add(entry);
+                var entries = _ngxScanner.Scan(path, scanErrors);
+                foreach (var entry in entries)
+                {
+                    if (!sources.Any(s => s.Source == entry.Source))
+                        sources.Add(entry);
+                }
             }
-        }
-        // Harvest what NVIDIA's OWN updater already downloaded (v0.75). Same candidate roots, a
-        // sibling subtree: models\<component>\versions\<packed>\files\*.bin, which the loop above
-        // is structurally blind to because NgxScanner only walks models\dlss_override\versions.
-        //
-        // Deliberately NOT deduplicated by Source the way the loop above is. That dedup means
-        // "one row per source name", which is right when a source contributes a single row —
-        // but the OTA cache holds MANY versions under one source tag, and per-source dedup would
-        // silently keep the first and discard the rest. Dedup here is by (Source, BuildID).
-        var localNr = _overrides?.Load().Overrides.FirstOrDefault(o =>
-            string.Equals(o.DllName, "nvngx_dlssnr.dll", StringComparison.OrdinalIgnoreCase));
-        foreach (var path in ngxCandidates)
+
+            var localNr = _overrides?.Load().Overrides.FirstOrDefault(o =>
+                string.Equals(o.DllName, "nvngx_dlssnr.dll", StringComparison.OrdinalIgnoreCase));
+            foreach (var path in ngxCandidates)
+            {
+                var harvested = _otaCacheScanner.ToEntries(_otaCacheScanner.Harvest(path, scanErrors, localNr));
+                foreach (var entry in harvested)
+                {
+                    if (!sources.Any(s => s.Source == entry.Source && s.BuildID == entry.BuildID))
+                        sources.Add(entry);
+                }
+            }
+            return (sources, scanErrors);
+        });
+
+        var anWaveTask = Task.Run(() =>
         {
-            var harvested = _otaCacheScanner.ToEntries(_otaCacheScanner.Harvest(path, scanErrors, localNr));
-            foreach (var entry in harvested)
+            var resolvedGlobalPath = globalPath;
+            if (string.IsNullOrEmpty(resolvedGlobalPath))
             {
-                if (!result.Sources.Any(s =>
-                        s.Source == entry.Source && s.BuildID == entry.BuildID))
-                    result.Sources.Add(entry);
+                var anWaveAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                if (!string.IsNullOrEmpty(anWaveAppData))
+                {
+                    var defaultAnWave = Path.Combine(anWaveAppData, "DLSSVersionToolkit", "AnWave");
+                    if (Directory.Exists(defaultAnWave))
+                        resolvedGlobalPath = defaultAnWave;
+                }
+
+                if (string.IsNullOrEmpty(resolvedGlobalPath))
+                    resolvedGlobalPath = FindAnWaveInDownloads();
             }
-        }
+
+            if (string.IsNullOrEmpty(resolvedGlobalPath))
+                return (Attempted: false, Entry: (DLSSVersionEntry?)null);
+
+            return (Attempted: true, Entry: _globalScanner.Scan(resolvedGlobalPath));
+        });
+
+        var streamlineTask = Task.Run(() =>
+        {
+            var resolvedSlPath = slPath;
+            if (string.IsNullOrEmpty(resolvedSlPath))
+            {
+                var detected = _streamlineScanner.AutoDetectInDownloads();
+                if (!string.IsNullOrEmpty(detected))
+                    resolvedSlPath = detected;
+            }
+
+            if (string.IsNullOrEmpty(resolvedSlPath))
+                return (Attempted: false, Entry: (DLSSVersionEntry?)null);
+
+            return (Attempted: true, Entry: _streamlineScanner.Scan(resolvedSlPath));
+        });
+
+        await Task.WhenAll(ngxTask, anWaveTask, streamlineTask).ConfigureAwait(false);
+
+        var (ngxSources, scanErrors) = await ngxTask.ConfigureAwait(false);
+        result.Sources.AddRange(ngxSources);
 
         foreach (var e in scanErrors)
         {
@@ -107,51 +146,23 @@ public class ScanService : IScanService
             result.Warnings.Add("No NGX versions found at any known path");
         }
 
-	// Auto-detect AnWave path if not configured (v0.0.38: probe chain instead of a single
-	// hardcoded dir). Order: toolkit's own install dir → user's Downloads folder (manual
-	// AnWave/nvidiaDlssGlom unpack). FindAnWaveInDownloads existed since the AnWave feature
-	// landed but was never wired into the chain — dead code until now.
-	if (string.IsNullOrEmpty(globalPath))
-	{
-		var anWaveAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-		if (!string.IsNullOrEmpty(anWaveAppData))
-		{
-			var defaultAnWave = Path.Combine(anWaveAppData, "DLSSVersionToolkit", "AnWave");
-			if (Directory.Exists(defaultAnWave))
-				globalPath = defaultAnWave;
-		}
+        var anWaveScan = await anWaveTask.ConfigureAwait(false);
+        if (anWaveScan.Attempted)
+        {
+            if (anWaveScan.Entry != null)
+                result.Sources.Add(anWaveScan.Entry);
+            else
+                result.Warnings.Add("AnWave/dlssglom not found or has no valid DLLs");
+        }
 
-		if (string.IsNullOrEmpty(globalPath))
-			globalPath = FindAnWaveInDownloads();
-	}
-
-	// Scan AnWave
-	if (!string.IsNullOrEmpty(globalPath))
-	{
-		var globalEntry = _globalScanner.Scan(globalPath);
-		if (globalEntry != null)
-			result.Sources.Add(globalEntry);
-		else
-			result.Warnings.Add("AnWave/dlssglom not found or has no valid DLLs");
-	}
-
-	// Auto-detect Streamline SDK path if not configured
-	if (string.IsNullOrEmpty(slPath))
-	{
-		var detected = _streamlineScanner.AutoDetectInDownloads();
-		if (!string.IsNullOrEmpty(detected))
-			slPath = detected;
-	}
-
-	// Scan Streamline SDK
-	if (!string.IsNullOrEmpty(slPath))
-	{
-		var slEntry = _streamlineScanner.Scan(slPath);
-		if (slEntry != null)
-			result.Sources.Add(slEntry);
-		else
-			result.Warnings.Add("Streamline SDK not found at specified path");
-	}
+        var slScan = await streamlineTask.ConfigureAwait(false);
+        if (slScan.Attempted)
+        {
+            if (slScan.Entry != null)
+                result.Sources.Add(slScan.Entry);
+            else
+                result.Warnings.Add("Streamline SDK not found at specified path");
+        }
 
         // Mark newest versions
         _versionComparer.MarkNewest(result);

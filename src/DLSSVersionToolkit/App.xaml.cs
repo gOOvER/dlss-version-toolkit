@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -198,7 +198,8 @@ public partial class App : Application
     {
         _trayIcon = new Hardcodet.Wpf.TaskbarNotification.TaskbarIcon
         {
-            ToolTipText = "DLSS Version Toolkit"
+            ToolTipText = "DLSS Version Toolkit",
+            Icon = LoadTrayIcon()
         };
 
         var contextMenu = new System.Windows.Controls.ContextMenu();
@@ -219,6 +220,19 @@ public partial class App : Application
 
         _trayIcon.ContextMenu = contextMenu;
         _trayIcon.TrayMouseDoubleClick += (s, e) => ShowMainWindow();
+    }
+
+    private static System.Drawing.Icon? LoadTrayIcon()
+    {
+        try
+        {
+            var info = GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+            return info?.Stream != null ? new System.Drawing.Icon(info.Stream) : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void SetupScanScheduler(int intervalHours)

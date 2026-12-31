@@ -2,6 +2,7 @@ namespace DLSSVersionToolkit.Core.Models;
 
 using System.Diagnostics;
 using System.Text.Json;
+using DLSSVersionToolkit.Core.Services;
 
 /// <summary>
 /// One step of an Update All run: name, outcome, and human detail. Status is a small closed
@@ -50,8 +51,7 @@ public static class RunReportStore
             Directory.CreateDirectory(target);
             var path = Path.Combine(target,
                 $"run-{report.StartedAt:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}.json");
-            File.WriteAllText(path, JsonSerializer.Serialize(report,
-                new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(report, ToolkitJsonContext.Default.UpdateRunReport));
 
             // Trim: newest KeepCount by name (timestamp-named, so lexical == chronological).
             var files = Directory.GetFiles(target, "run-*.json");

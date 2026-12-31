@@ -1,6 +1,8 @@
 namespace DLSSVersionToolkit.Core.Services;
 
+using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -34,49 +36,65 @@ public class StreamlineDownloadService : IStreamlineDownloadService
 {
     private static readonly HttpClient _http;
     private readonly string CacheDir;
+    private readonly HttpClient _client;
+    private readonly IAuthenticodeVerifier _authenticode;
 
-    public StreamlineDownloadService(string? cacheDirectory = null) =>
+    public StreamlineDownloadService(string? cacheDirectory = null)
+        : this(cacheDirectory, _http, new WindowsAuthenticodeVerifier()) { }
+
+    internal StreamlineDownloadService(string? cacheDirectory, HttpClient client, IAuthenticodeVerifier authenticode)
+    {
         CacheDir = cacheDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "DLSSVersionToolkit", "StreamlineDownloads");
+        _client = client;
+        _authenticode = authenticode;
+    }
 
     static StreamlineDownloadService()
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(120) };
     }
 
     private const string GitHubApiUrl = "https://api.github.com/repos/NVIDIA-RTX/Streamline/releases?per_page=10";
-    // Asset naming pattern: streamline-sdk-v2.11.1.zip
-    private const string AssetNamePrefix = "streamline-sdk-";
 
     private string? _cachedDownloadPath;
 
     // Release-list cache, mirroring DlssDownloadService. ScanAsync queries Streamline releases
     // (v0.0.40) and the app auto-scans on launch (v0.0.33) — without this, every launch and every
     // Rescan paid an uncached GitHub round-trip. Static so repeated scans in a session reuse it.
-    private static readonly object _releaseCacheLock = new();
+    private static readonly Lock _releaseCacheLock = new();
     private static List<StreamlineRelease>? _cachedReleases;
     private static DateTime _cachedReleasesAt = DateTime.MinValue;
     private static readonly TimeSpan ReleaseCacheTtl = TimeSpan.FromMinutes(30);
 
     public async Task<List<StreamlineRelease>> GetAvailableReleasesAsync(CancellationToken ct = default)
     {
-        // Serve from cache when fresh (avoids a GitHub round-trip on every scan/launch).
-        lock (_releaseCacheLock)
+        // Only share the static cache when using the default production client; injected test clients
+        // always hit their stub handler so tests stay isolated.
+        if (ReferenceEquals(_client, _http))
         {
-            if (_cachedReleases is not null && DateTime.UtcNow - _cachedReleasesAt < ReleaseCacheTtl)
-                return new List<StreamlineRelease>(_cachedReleases);
+            lock (_releaseCacheLock)
+            {
+                if (_cachedReleases is not null && DateTime.UtcNow - _cachedReleasesAt < ReleaseCacheTtl)
+                    return [.. _cachedReleases];
+            }
         }
 
         var releases = await FetchReleasesFromGitHubAsync(ct);
 
         // Only cache a non-empty success — an empty list means the call failed (offline /
         // rate-limited), and we don't want to pin that failure for the whole TTL.
-        if (releases.Count > 0)
+        if (releases.Count > 0 && ReferenceEquals(_client, _http))
         {
             lock (_releaseCacheLock)
             {
-                _cachedReleases = new List<StreamlineRelease>(releases);
+                _cachedReleases = [.. releases];
                 _cachedReleasesAt = DateTime.UtcNow;
             }
         }
@@ -93,7 +111,7 @@ public class StreamlineDownloadService : IStreamlineDownloadService
             request.Headers.Add("User-Agent", "DLSSVersionToolkit/2.0");
             request.Headers.Add("Accept", "application/vnd.github+json");
 
-            var response = await _http.SendAsync(request, ct);
+            using var response = await _client.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
                 var errBody = await response.Content.ReadAsStringAsync(ct);
@@ -151,6 +169,10 @@ public class StreamlineDownloadService : IStreamlineDownloadService
 
     public async Task<string?> DownloadLatestAsync(IProgress<int>? progress = null, CancellationToken ct = default)
     {
+        // Keep archive verification and WinVerifyTrust off the UI thread even on synchronous hits.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        ct.ThrowIfCancellationRequested();
+
         var releases = await GetAvailableReleasesAsync(ct);
         var latest = releases.FirstOrDefault(r => !string.IsNullOrEmpty(r.DownloadUrl));
         if (latest == null || string.IsNullOrEmpty(latest.DownloadUrl))
@@ -175,11 +197,18 @@ public class StreamlineDownloadService : IStreamlineDownloadService
             if (_cachedDownloadPath == destPath) _cachedDownloadPath = null;
         }
 
+        if (!OperationGuard.HasDiskSpace(CacheDir, 500L * 1024 * 1024))
+        {
+            Console.Error.WriteLine("Insufficient disk space for Streamline SDK download.");
+            return null;
+        }
+
         var filePath = destPath + $".{Guid.NewGuid():N}.tmp";
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, latest.DownloadUrl);
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            request.Headers.Add("User-Agent", "DLSSVersionToolkit/2.0");
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -189,43 +218,53 @@ public class StreamlineDownloadService : IStreamlineDownloadService
 
             var totalBytes = response.Content.Headers.ContentLength ?? -1L;
 
-            await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-            await using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-
-            var buffer = new byte[8192];
-            long totalRead = 0;
-            int bytesRead;
-
-            while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
+            await using (var contentStream = await response.Content.ReadAsStreamAsync(ct))
+            await using (var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
             {
-                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-                totalRead += bytesRead;
+                var buffer = new byte[81920];
+                long totalRead = 0;
+                int bytesRead;
 
-                if (totalBytes > 0)
+                while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
                 {
-                    var pct = (int)(totalRead * 100 / totalBytes);
-                    progress?.Report(pct);
+                    await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
+                    totalRead += bytesRead;
+
+                    if (totalBytes > 0)
+                    {
+                        var pct = Math.Min(99, (int)(totalRead * 100 / totalBytes));
+                        progress?.Report(pct);
+                    }
+                }
+
+                if (totalBytes >= 0 && totalBytes != totalRead)
+                {
+                    Console.Error.WriteLine("Streamline download incomplete.");
+                    return null;
                 }
             }
 
-            fileStream.Close();
-            contentStream.Close();
-
-            if ((totalBytes >= 0 && totalBytes != totalRead) || !OperationGuard.VerifyFile(filePath, totalRead)
-                || !ZipHasX64Bin(filePath))
+            if (!OperationGuard.VerifyFile(filePath)
+                || !ZipHasX64Bin(filePath)
+                || !VerifyArchiveDllSignatures(filePath, ct))
             {
-                Console.Error.WriteLine("Streamline download incomplete or missing x64 nvngx_dlss.dll.");
+                Console.Error.WriteLine("Streamline download incomplete, missing x64 binaries, or failed NVIDIA Authenticode verification.");
                 return null;
             }
             ct.ThrowIfCancellationRequested();
             File.Move(filePath, destPath, overwrite: true);
             _cachedDownloadPath = destPath;
-            Console.Error.WriteLine($"Streamline download complete: {destPath} ({totalRead} bytes)");
+            progress?.Report(100);
+            Console.Error.WriteLine($"Streamline download complete: {destPath}");
 
             // Housekeeping: trim old versions, keep only latest 3
             TrimCache(3);
 
             return destPath;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -245,6 +284,74 @@ public class StreamlineDownloadService : IStreamlineDownloadService
         finally
         {
             try { File.Delete(filePath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// Extracts the x64 NGX DLLs from a newly downloaded Streamline archive into an isolated temp
+    /// folder and verifies that every DLL is an x64 PE signed by NVIDIA Corporation before the
+    /// archive is published into the cache.
+    /// </summary>
+    private bool VerifyArchiveDllSignatures(string zipPath, CancellationToken ct)
+    {
+        var stage = Path.Combine(Path.GetTempPath(), $"DLSSVT_sl_verify_{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(stage);
+            using var zip = ZipFile.OpenRead(zipPath);
+            var verifiedMain = false;
+
+            foreach (var entry in zip.Entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (entry.Length < 1024) continue;
+
+                var parts = entry.FullName.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length is < 3 or > 4 ||
+                    !parts[^2].Equals("x64", StringComparison.OrdinalIgnoreCase) ||
+                    !parts[^3].Equals("bin", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var fileName = parts[^1];
+                if (!fileName.StartsWith("nvngx_", StringComparison.OrdinalIgnoreCase) ||
+                    !fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var tempDll = Path.Combine(stage, $"{Guid.NewGuid():N}_{fileName}");
+                entry.ExtractToFile(tempDll, overwrite: true);
+                try
+                {
+                    if (!OperationGuard.VerifyDllSignature(tempDll))
+                        return false;
+                    var auth = _authenticode.Verify(tempDll);
+                    ct.ThrowIfCancellationRequested();
+                    if (!auth.IsValid)
+                        return false;
+                    if (fileName.Equals("nvngx_dlss.dll", StringComparison.OrdinalIgnoreCase))
+                        verifiedMain = true;
+                }
+                finally
+                {
+                    try { File.Delete(tempDll); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+            }
+
+            return verifiedMain;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Streamline signature verification failed: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            try { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 
@@ -290,7 +397,7 @@ public class StreamlineDownloadService : IStreamlineDownloadService
     /// fell back to a stale scanned folder.
     /// </summary>
     // Per-path x64 verdict keyed on (size, mtime) so a scan does not reopen unchanged zips.
-    private readonly Dictionary<string, (long Size, DateTime Mtime, bool X64)> _x64Verdicts = new();
+    private readonly ConcurrentDictionary<string, (long Size, DateTime Mtime, bool X64)> _x64Verdicts = new(StringComparer.OrdinalIgnoreCase);
 
     private bool IsX64ZipCached(string path)
     {

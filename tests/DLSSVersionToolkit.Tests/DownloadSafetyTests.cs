@@ -161,4 +161,69 @@ public class DownloadSafetyTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(path));
         Assert.Equal(path, new DlssDownloadService(root).GetCachedDownloadPath());
     }
+
+    private sealed class StreamlinePayloads(bool validSignature) : HttpMessageHandler, IAuthenticodeVerifier
+    {
+        public readonly List<string> Verified = [];
+
+        public AuthenticodeResult Verify(string path)
+        {
+            Verified.Add(Path.GetFileName(path));
+            return new() { IsValid = validSignature };
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/releases"))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                        [{"tag_name":"v2.15.0","assets":[{"name":"streamline-sdk-v2.15.0.zip","browser_download_url":"https://example.invalid/streamline-sdk-v2.15.0.zip"}]}]
+                        """)
+                });
+
+            using var ms = new MemoryStream();
+            using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var dll in new[] { "nvngx_dlss.dll", "nvngx_dlssg.dll" })
+                {
+                    using var entry = zip.CreateEntry("bin/x64/" + dll).Open();
+                    var data = new byte[2048];
+                    data[0] = (byte)'M'; data[1] = (byte)'Z'; data[0x3c] = 128;
+                    data[128] = (byte)'P'; data[129] = (byte)'E'; data[132] = 0x64; data[133] = 0x86;
+                    entry.Write(data);
+                }
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(ms.ToArray())
+            });
+        }
+    }
+
+    [Fact]
+    public async Task StreamlineDownload_RejectsUnsignedDllsAndLeavesNoCacheFile()
+    {
+        var handler = new StreamlinePayloads(validSignature: false);
+        using var http = new HttpClient(handler);
+        var service = new StreamlineDownloadService(root, http, handler);
+
+        Assert.Null(await service.DownloadLatestAsync());
+        Assert.NotEmpty(handler.Verified);
+        Assert.Empty(Directory.GetFileSystemEntries(root));
+    }
+
+    [Fact]
+    public async Task StreamlineDownload_PublishesArchiveWhenAllNgxDllsAreSigned()
+    {
+        var handler = new StreamlinePayloads(validSignature: true);
+        using var http = new HttpClient(handler);
+        var service = new StreamlineDownloadService(root, http, handler);
+
+        var path = await service.DownloadLatestAsync();
+        Assert.Equal(Path.Combine(root, "streamline-sdk-2.15.0.zip"), path);
+        Assert.Equal(2, handler.Verified.Count);
+        Assert.True(File.Exists(path));
+    }
 }

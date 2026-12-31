@@ -230,6 +230,7 @@ public class FileSafetyTests : IDisposable
         locked = false;
         var target = service.PrepareRestoreTarget(root);
         Assert.Null(service.UnrestoredFolder);
+        Assert.NotNull(target);
         Assert.Equal(current, target);
         Assert.Equal("original", File.ReadAllText(Path.Combine(target, "file")));
         Assert.True(service.RestoreBackup(backup, target));

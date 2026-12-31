@@ -142,15 +142,12 @@ If the OTA endpoint is unreachable, the GitHub answer stands and nothing breaks.
 
 ### Where downloads come from
 
-Every DLL the toolkit installs today comes from GitHub (the Streamline and DLSS SDK releases), from
-AnWave's own release, or from a folder you import yourself. NVIDIA's OTA channel is read only to
-learn which versions exist; no OTA payload is downloaded yet.
-
-**Settings → Allow downloads from NVIDIA's OTA channel** and **I accept responsibility for fetching
-NVIDIA components** are saved, but nothing reads them yet. They are in place for an OTA download
-path whose verification steps are written and tested (HTTPS only, the published digest must match,
-the payload must be a PE image signed by NVIDIA, and it moves into place only after every check
-passes), but no part of the app calls it. Until it ships, these two settings change nothing.
+Every DLL the toolkit installs by default comes from GitHub (the Streamline and DLSS SDK releases), from
+AnWave's own release, or from a folder you import yourself. NVIDIA's OTA channel is read to learn which
+versions exist, and when you opt in under **Settings → Allow downloads from NVIDIA's OTA channel** AND
+**I accept responsibility for fetching NVIDIA components**, Update All also pulls strictly newer verified
+OTA payloads (HTTPS only, published SHA-256 digest, x64 PE image, signed by NVIDIA Corporation) after the
+SDK sync.
 
 **Supported components:** DLSS, Frame Generation (dlssg), DLSSD (Ray Reconstruction), DeepDVC, DLSSNR, Streamline SDK (incl. global Streamline-plugin override of `sl.common`, `sl.interposer`, `sl.dlss_g`, and friends, by the same mechanism as the DLSS override).
 

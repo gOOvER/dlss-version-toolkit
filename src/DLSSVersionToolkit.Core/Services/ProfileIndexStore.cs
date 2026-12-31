@@ -3,6 +3,8 @@ namespace DLSSVersionToolkit.Core.Services;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using DLSSVersionToolkit.Core.Models;
 
 /// <summary>
 /// Persisted index of DRS game-profile names (v0.0.39). The expensive part of "Apply to all
@@ -23,8 +25,11 @@ public class ProfileIndex
     public List<string> GameProfileNames { get; set; } = new();
 }
 
-public static class ProfileIndexStore
+public static partial class ProfileIndexStore
 {
+    [GeneratedRegex(@"^0[xX][0-9A-Fa-f]+(\s*[:\-]\s*0[xX][0-9A-Fa-f]+)*$")]
+    private static partial Regex UnnamedProfileRegex();
+
     private static readonly string DefaultPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DLSSVersionToolkit", "profile-index.json");
@@ -43,12 +48,8 @@ public static class ProfileIndexStore
         if (string.IsNullOrWhiteSpace(name))
             return true;
 
-        var trimmed = name.Trim();
-
         // "0xABCD:0x1234" (paired) or a lone "0xABCD" token, optionally hex-only with separators.
-        return System.Text.RegularExpressions.Regex.IsMatch(
-            trimmed,
-            @"^0[xX][0-9A-Fa-f]+(\s*[:\-]\s*0[xX][0-9A-Fa-f]+)*$");
+        return UnnamedProfileRegex().IsMatch(name.Trim());
     }
 
     /// <summary>
@@ -64,7 +65,7 @@ public static class ProfileIndexStore
             var file = path ?? DefaultPath;
             if (!File.Exists(file))
                 return null;
-            var index = JsonSerializer.Deserialize<ProfileIndex>(File.ReadAllText(file));
+            var index = JsonSerializer.Deserialize(File.ReadAllText(file), ToolkitJsonContext.Default.ProfileIndex);
             return index == null || index.GameProfileNames.Count == 0 ? null : index;
         }
         catch (Exception ex)
@@ -83,7 +84,7 @@ public static class ProfileIndexStore
             if (!File.Exists(file))
                 return null;
 
-            var index = JsonSerializer.Deserialize<ProfileIndex>(File.ReadAllText(file));
+            var index = JsonSerializer.Deserialize(File.ReadAllText(file), ToolkitJsonContext.Default.ProfileIndex);
             if (index == null || index.GameProfileNames.Count == 0)
                 return null;
 
@@ -111,7 +112,7 @@ public static class ProfileIndexStore
             var dir = Path.GetDirectoryName(file);
             if (dir != null && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
-            File.WriteAllText(file, JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true }));
+            AtomicFile.WriteAllText(file, JsonSerializer.Serialize(index, ToolkitJsonContext.Default.ProfileIndex));
         }
         catch (Exception ex)
         {

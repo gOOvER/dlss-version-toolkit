@@ -113,7 +113,7 @@ public class OverrideManifestService : IOverrideManifestService
         try
         {
             var json = File.ReadAllText(_manifestPath);
-            var manifest = JsonSerializer.Deserialize<OverrideManifest>(json);
+            var manifest = JsonSerializer.Deserialize(json, ToolkitJsonContext.Default.OverrideManifest);
             if (manifest?.Overrides == null || manifest.Overrides.Any(record => record?.DllName == null || record.Version == null))
                 throw new JsonException("Invalid override manifest.");
             _readFailure = null;
@@ -152,7 +152,7 @@ public class OverrideManifestService : IOverrideManifestService
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        var json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(manifest, ToolkitJsonContext.Default.OverrideManifest);
         AtomicFile.WriteAllText(_manifestPath, json);
     }
 
@@ -289,9 +289,8 @@ public class OverrideManifestService : IOverrideManifestService
             if (!File.Exists(path))
                 return null;
 
-            using var sha = SHA256.Create();
             using var stream = File.OpenRead(path);
-            return Convert.ToHexString(sha.ComputeHash(stream));
+            return Convert.ToHexString(SHA256.HashData(stream));
         }
         catch (Exception ex)
         {

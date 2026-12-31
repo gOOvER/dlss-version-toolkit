@@ -27,7 +27,7 @@ public class PresetDefaultTests
         var rule = DlssPresetDisplay.PresetVersionRules
             .Single(r => r.DllName == "nvngx_dlssd.dll");
 
-        Assert.Equal(rule.Preset, DlssPresetDisplay.RayReconstructionDefault);
+        Assert.Equal(DlssPresetDisplay.RayReconstructionDefault, rule.Preset);
     }
 
     /// <summary>

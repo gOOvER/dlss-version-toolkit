@@ -55,7 +55,7 @@ public class SettingsService : ISettingsService
             }
 
             var json = await File.ReadAllTextAsync(SettingsFile);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize(json, ToolkitJsonContext.Default.AppSettings) ?? new AppSettings();
             _cachedSettings = settings;
             return settings;
         }
@@ -86,14 +86,9 @@ public class SettingsService : ISettingsService
 
     private async Task SaveInternalAsync(AppSettings settings)
     {
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        var json = JsonSerializer.Serialize(settings, options);
-        // Write-then-rename (v0.76): a crash or full disk mid-write used to leave a truncated
-        // settings.json, which LoadAsync then treated as JsonException -> silent reset to defaults.
+        var json = JsonSerializer.Serialize(settings, ToolkitJsonContext.Default.AppSettings);
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-        var tmp = SettingsFile + ".tmp";
-        await File.WriteAllTextAsync(tmp, json);
-        File.Move(tmp, SettingsFile, overwrite: true);
+        await AtomicFile.WriteAllTextAsync(SettingsFile, json, CancellationToken.None);
     }
 
     /// <summary>Saves <paramref name="settings"/> as the "previous" snapshot. Best-effort.</summary>
@@ -102,8 +97,8 @@ public class SettingsService : ISettingsService
         try
         {
             EnsureSettingsDirectoryExists();
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(SnapshotFile, json);
+            var json = JsonSerializer.Serialize(settings, ToolkitJsonContext.Default.AppSettings);
+            await AtomicFile.WriteAllTextAsync(SnapshotFile, json, CancellationToken.None);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -117,7 +112,7 @@ public class SettingsService : ISettingsService
         try
         {
             if (!File.Exists(SnapshotFile)) return null;
-            return JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(SnapshotFile));
+            return JsonSerializer.Deserialize(await File.ReadAllTextAsync(SnapshotFile), ToolkitJsonContext.Default.AppSettings);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {

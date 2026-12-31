@@ -26,7 +26,12 @@ public class AppUpdateService
 
     static AppUpdateService()
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        };
         _defaultHttp = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(120) };
     }
 
@@ -43,7 +48,7 @@ public class AppUpdateService
     private readonly Version? _currentVersion;
 
     private const string LatestReleaseApiUrl =
-        "https://api.github.com/repos/scubamount/dlss-version-toolkit/releases/latest";
+        "https://api.github.com/repos/gOOvER/dlss-version-toolkit/releases/latest";
     private const string ExeAssetName = "DLSSVersionToolkit.exe";
 
     /// <summary>Checksum asset published alongside the exe (sha256sum format: "hash  filename").</summary>
@@ -57,7 +62,7 @@ public class AppUpdateService
     private const string RuntimeConfigAssetName = "DLSSVersionToolkit.runtimeconfig.json";
 
     /// <summary>Manual download fallback shown in error messages when the swap fails.</summary>
-    public const string ReleasesPageUrl = "https://github.com/scubamount/dlss-version-toolkit/releases/latest";
+    public const string ReleasesPageUrl = "https://github.com/gOOvER/dlss-version-toolkit/releases/latest";
 
     /// <summary>The first release that publishes DLSSVersionToolkit.runtimeconfig.json. A newer
     /// release without it fails the runtime check instead of skipping it.</summary>
@@ -319,11 +324,10 @@ public class AppUpdateService
                 }
 
                 string actualHash;
-                using (var sha = System.Security.Cryptography.SHA256.Create())
                 await using (var stream = File.OpenRead(stagedPath))
                 {
-                    actualHash = BitConverter.ToString(await sha.ComputeHashAsync(stream, ct))
-                        .Replace("-", "").ToLowerInvariant();
+                    var hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(stream, ct);
+                    actualHash = Convert.ToHexStringLower(hashBytes);
                 }
 
                 if (!string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase))

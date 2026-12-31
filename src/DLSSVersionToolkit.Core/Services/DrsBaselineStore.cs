@@ -60,8 +60,7 @@ public sealed class DrsBaselineStore
         DlssPresetSettingIds.DLSSG_DYNAMIC_TARGET_FRAME_RATE,
     };
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private DrsBaseline? _cached;
 
     public DrsBaselineStore(string? appDataRoot = null)
@@ -128,7 +127,7 @@ public sealed class DrsBaselineStore
             {
                 if (File.Exists(BaselinePath))
                 {
-                    var loaded = JsonSerializer.Deserialize<DrsBaseline>(File.ReadAllText(BaselinePath));
+                    var loaded = JsonSerializer.Deserialize(File.ReadAllText(BaselinePath), ToolkitJsonContext.Default.DrsBaseline);
                     if (loaded != null)
                     {
                         loaded.Profiles = new Dictionary<string, Dictionary<uint, uint?>>(
@@ -235,7 +234,7 @@ public sealed class DrsBaselineStore
         {
             var dir = System.IO.Path.GetDirectoryName(BaselinePath);
             if (dir != null) Directory.CreateDirectory(dir);
-            AtomicFile.WriteAllText(BaselinePath, JsonSerializer.Serialize(baseline, JsonOptions));
+            AtomicFile.WriteAllText(BaselinePath, JsonSerializer.Serialize(baseline, ToolkitJsonContext.Default.DrsBaseline));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

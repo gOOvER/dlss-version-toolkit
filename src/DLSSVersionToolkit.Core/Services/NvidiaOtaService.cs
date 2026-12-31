@@ -121,11 +121,17 @@ public class NvidiaOtaService
     /// </summary>
     private static readonly string[] GenericAppKeys = { "app_E658700", "app_E658703" };
 
+    private static readonly HttpClient DefaultHttp = new(new SocketsHttpHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    }) { Timeout = TimeSpan.FromSeconds(15) };
+
     private readonly HttpClient _http;
 
     public NvidiaOtaService(HttpClient? http = null)
     {
-        _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        _http = http ?? DefaultHttp;
     }
 
     /// <summary>Cached manifest text per channel, so a scan does not re-fetch per component.</summary>

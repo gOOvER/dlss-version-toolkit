@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using DLSSVersionToolkit.Core.Models;
 
 namespace DLSSVersionToolkit.Tests;
@@ -517,8 +517,8 @@ public class BackupServiceEdgeCaseTests
     public void RestoreBackup_NullPath_ReturnsFalse()
     {
         var service = new Core.Services.BackupService();
-        Assert.False(service.RestoreBackup(null, "C:\\Some\\Path"));
-        Assert.False(service.RestoreBackup("C:\\Some\\Path", null));
+        Assert.False(service.RestoreBackup(null!, "C:\\Some\\Path"));
+        Assert.False(service.RestoreBackup("C:\\Some\\Path", null!));
     }
 
     [Fact]
@@ -941,7 +941,7 @@ public class AppUpdateServiceTests
 	// --- Download/swap flow (v0.0.35.5: mock HttpMessageHandler) ---
 
 	private const string GitHubApiUrl =
-		"https://api.github.com/repos/scubamount/dlss-version-toolkit/releases/latest";
+		"https://api.github.com/repos/gOOvER/dlss-version-toolkit/releases/latest";
 	private const string ExeUrl = "https://test.local/DLSSVersionToolkit.exe";
 	private const string Sha256Url = "https://test.local/DLSSVersionToolkit.exe.sha256";
 

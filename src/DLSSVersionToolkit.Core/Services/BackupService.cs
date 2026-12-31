@@ -61,12 +61,6 @@ public class BackupService : IBackupService
         catch (Exception ex) { Debug.WriteLine($"ListBackups: error: {ex.Message}"); }
         return result.OrderByDescending(e => e.Timestamp).ToList();
     }
-    /// <summary>
-    /// Canonical NGX DLL set — derives from <see cref="UpgradeService.NgxDllNames"/> so this
-    /// list can never silently diverge from what syncs (v0.0.43: DeepDVC was missing from a
-    /// hardcoded sibling list for releases and never got backed up).
-    /// </summary>
-    private static readonly string[] DllNames = UpgradeService.NgxDllNames;
 
     public string? CreateBackup(string releaseFolderPath, string versionsParentPath, bool deferCleanup = false)
     {

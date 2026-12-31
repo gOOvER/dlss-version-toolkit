@@ -49,7 +49,7 @@ public class OtaChannelTests
     {
         Assert.Equal(NvidiaOtaService.ProductionChannel, NvidiaOtaService.RootFor(OtaChannel.Production));
         Assert.Equal(NvidiaOtaService.StagingChannel, NvidiaOtaService.RootFor(OtaChannel.Staging));
-        Assert.NotEqual(NvidiaOtaService.ProductionChannel, NvidiaOtaService.StagingChannel);
+        Assert.NotEqual(NvidiaOtaService.StagingChannel, NvidiaOtaService.ProductionChannel);
 
         // v0.73: both update-source preferences ship on. The licensing acceptance does NOT —
         // a preference default must never stand in for consent (see IsDownloadPermitted).
@@ -255,16 +255,40 @@ public class OtaChannelTests
         Assert.False(result.IsValid);
     }
 
-    private static byte[] MakePeBytes()
+    /// <summary>RED arm: an ARM64 PE image must be rejected even if hashed and signed.</summary>
+    [Fact]
+    public async Task Download_Refuses_WhenPayloadIsArm64Pe()
     {
-        var bytes = new byte[512];
+        var arm64 = MakePeBytes(machine: 0xAA64);
+        var digest = Sha256Hex(arm64);
+
+        var downloader = new OtaPayloadDownloader(
+            StubHttp(req => req.RequestUri!.AbsoluteUri.EndsWith(".sha256") ? Ok(digest) : Ok(arm64)),
+            new StubAuthenticode(valid: true));
+
+        var target = TempTarget();
+        var result = await downloader.DownloadAsync("dlss", "310.7.128", target, OtaChannel.Production, Permitting());
+
+        Assert.False(result.Success);
+        Assert.Contains("not a PE image", result.Error);
+        Assert.False(File.Exists(target));
+    }
+
+    private static byte[] MakePeBytes(ushort machine = OperationGuard.MachineAmd64)
+    {
+        var bytes = new byte[2048];
         bytes[0] = (byte)'M';
         bytes[1] = (byte)'Z';
+        bytes[0x3C] = 128;
+        bytes[128] = (byte)'P';
+        bytes[129] = (byte)'E';
+        bytes[132] = (byte)(machine & 0xFF);
+        bytes[133] = (byte)(machine >> 8);
         return bytes;
     }
 
     private static string Sha256Hex(byte[] data) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)).ToLowerInvariant();
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data));
 
     // ---- consent gate ------------------------------------------------------
 
@@ -335,5 +359,29 @@ public class OtaChannelTests
         };
 
         Assert.Equal(expected, OtaPayloadDownloader.IsDownloadPermitted(settings));
+    }
+
+    [Fact]
+    public async Task OtaUpdateService_DoesNotTouchNetworkWhenConsentMissing()
+    {
+        var reachedNetwork = false;
+        var http = StubHttp(_ =>
+        {
+            reachedNetwork = true;
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+        });
+        var ota = new NvidiaOtaService(http);
+        var dl = new OtaPayloadDownloader(http, new StubAuthenticode(valid: true));
+        var upgrade = new UpgradeService(new NgxScanner(new NgxConfigParser()), new BackupService(), new VersionComparer());
+        var svc = new OtaUpdateService(ota, dl, upgrade, new VersionComparer());
+
+        var result = await svc.SyncNewerFromOtaAsync(
+            new AppSettings { AllowOtaPayloadDownloads = true, OtaRedistributionAccepted = false },
+            ngxBasePath: @"C:\ProgramData\NVIDIA\NGX",
+            targetReleasePath: null);
+
+        Assert.False(result.Permitted);
+        Assert.False(result.AnyApplied);
+        Assert.False(reachedNetwork);
     }
 }
