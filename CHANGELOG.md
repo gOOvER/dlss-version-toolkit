@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.80.2] - 2026-12-31
+
 ### Added
 - **VirusTotal Release Scan**: Automatically uploads the published `DLSSVersionToolkit.exe` to VirusTotal in `.github/workflows/release.yml` (via the `VIRUSTOTAL_API_KEY` repository secret) and appends the SHA-256 checksum and VirusTotal report link to the GitHub release notes.
+- **Authors & Attribution (`AUTHORS.md`)**: Documented upstream authorship (`scubamount`) and fork maintenance (`gOOvER`) in compliance with Apache License 2.0 and `NOTICE`.
 
 ### Changed
 - **Header & Window Title**: Removed the duplicate author label from the window title bar and header, displaying the live application version (`vX.Y.Z`) next to `DLSS TOOLKIT` instead.
+- **Your Games Search Box**: Added a visible `Filter games…` placeholder and higher-contrast border to the games search input.
+- **Documentation & Badges**: Removed non-Apache-2.0 brand header artwork from `README.md`, updated Star History to the fork, and unified the badge bar with semantic colors and an auto-pinned VirusTotal badge.
 
 ## [0.80.1] - 2026-12-31
 
@@ -97,7 +102,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.1...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.2...HEAD
+[0.80.2]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.2
 [0.80.1]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.1
 [0.80]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80
 [0.79]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.79
