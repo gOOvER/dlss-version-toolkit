@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-31
+
 ### Added
 - **Game Profile Manager**: Added a dedicated **Game Profiles** tab in the sidebar (and clickable game chips under **Your Games**) to inspect and customize DLSS-SR/RR/FG presets, Frame Generation mode, and multiplier per game profile directly in the NVIDIA driver.
 - **Per-Game Pinning (`PinnedGameProfilesStore`)**: Pinned game profiles are persisted atomically in `game-overrides.json` and automatically skipped during global **Update All** preset sweeps, with per-game baseline restore via **Reset Game**.
@@ -112,7 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queued scans with `SemaphoreSlim` instead of dropping post-update rescans.
 - Aligned global preset reader with writer (`BaseProfile`) and read `nvngx_config.txt` back from disk for override status.
 
-[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.80.3...HEAD
+[Unreleased]: https://github.com/gOOvER/dlss-version-toolkit/compare/v0.81.0...HEAD
+[0.81.0]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.81.0
 [0.80.3]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.3
 [0.80.2]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.2
 [0.80.1]: https://github.com/gOOvER/dlss-version-toolkit/releases/tag/v0.80.1
