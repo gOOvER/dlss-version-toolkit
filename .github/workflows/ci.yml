@@ -54,5 +54,35 @@ jobs:
       - name: Build
         run: dotnet build src/DLSSVersionToolkit.sln --configuration Release --no-restore
 
-      - name: Test
-        run: dotnet test src/DLSSVersionToolkit.sln --configuration Release --no-build --verbosity normal
+      - name: Test with Code Coverage
+        run: >-
+          dotnet test src/DLSSVersionToolkit.sln
+          --configuration Release
+          --no-build
+          --verbosity normal
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Publish Coverage Summary
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path TestResults -Recurse -Filter "coverage.cobertura.xml"
+          if (-not $files) { Write-Host "No coverage reports found."; exit 0 }
+          "## Code Coverage" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "| Package | Line Coverage | Branch Coverage |" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "| --- | ---: | ---: |" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          foreach ($f in $files) {
+            [xml]$xml = Get-Content $f.FullName
+            foreach ($pkg in $xml.coverage.packages.package) {
+              $linePct = [math]::Round([double]$pkg.'line-rate' * 100, 1)
+              $branchPct = [math]::Round([double]$pkg.'branch-rate' * 100, 1)
+              "| ``$($pkg.name)`` | $linePct% | $branchPct% |" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
+          }
+
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          retention-days: 14

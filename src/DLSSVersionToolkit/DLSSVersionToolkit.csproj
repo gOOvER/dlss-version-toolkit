@@ -42,6 +42,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DLSSVersionToolkit.Wpf.Tests" />
     <Resource Include="Assets\app.ico" />
   </ItemGroup>
 

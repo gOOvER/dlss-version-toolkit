@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **GPU Hardware Capability Detection (`GpuCapabilityService`)**: Detects the primary NVIDIA GPU via NvAPI and classifies DLSS support by architecture tier (Blackwell RTX 50+ with MFG/Dynamic up to 6x, Ada Lovelace RTX 40 with 2x Fixed FG, Turing/Ampere RTX 20/30 with SR/RR only, and non-RTX GPUs).
 - **Hardware Badge & Limitation Notices**: Displays the detected GPU and supported DLSS features in both the Dashboard and Game Profiles views, disables unsupported Frame Generation controls on RTX 20/30 or non-RTX GPUs, and caps FG mode/multiplier on RTX 40 to Fixed 2x.
+- **WPF Test Project & Expanded Core Coverage**: Added `DLSSVersionToolkit.Wpf.Tests` (`net10.0-windows`) covering `MainViewModel` hardware clamping/Quick Presets and all WPF converters, added Core coverage tests for `OtaUpdateService`, `AtomicFile`, `SettingsService`, `PinnedGameProfilesStore`, `PresetOverrideService` pinned-skip logic, and `ExportService`, and enabled Cobertura code coverage summaries in CI.
+
+### Security
+- **CSV Export Formula-Injection Protection**: Hardened `ExportService.EscapeCsv` to escape carriage returns (`\r`) and neutralize leading spreadsheet formula characters (`=`, `+`, `@`, `\t`, `\r`).
 
 ### Changed
 - **Hardware-Aware Quick Presets**: Updated Game Profile Quick Presets (**Quality / Path Tracing** now uses SR Preset K + RR Preset F and adapts FG to Dynamic 4x on RTX 50+, Fixed 2x on RTX 40, or Disabled on RTX 20/30; **Competitive / Low Latency** adapts FG mode accordingly) with dynamic hardware-specific tooltips.

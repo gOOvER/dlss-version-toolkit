@@ -592,6 +592,8 @@ private void LoadPresetDefaults()
 	_ = Task.Run(DetectCurrentPresetSafeAsync);
 	}
 
+	internal Task DetectCurrentPresetForTestAsync() => DetectCurrentPresetSafeAsync();
+
 	private async Task DetectCurrentPresetSafeAsync()
 	{
 		try

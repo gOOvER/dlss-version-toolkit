@@ -60,13 +60,15 @@ public class ExportService : IExportService
         File.WriteAllText(filePath, json, Encoding.UTF8);
     }
 
-    private static string EscapeCsv(string value)
+    internal static string EscapeCsv(string value)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
+        // Neutralize spreadsheet formula injection (=, +, @, leading tab/CR) in exported cells.
+        var sanitized = value[0] is '=' or '+' or '@' or '\t' or '\r' ? "'" + value : value;
+        if (sanitized.Contains(',') || sanitized.Contains('"') || sanitized.Contains('\n') || sanitized.Contains('\r'))
         {
-            return $"\"{value.Replace("\"", "\"\"")}\"";
+            return $"\"{sanitized.Replace("\"", "\"\"")}\"";
         }
-        return value;
+        return sanitized;
     }
 }

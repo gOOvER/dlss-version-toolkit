@@ -178,6 +178,9 @@ public sealed class PresetOverrideService : IPresetOverrideService
         _pinnedProfiles = pinnedProfiles ?? new PinnedGameProfilesStore();
     }
 
+    internal static bool ShouldSkipProfileInGlobalSweep(string? profileName, IReadOnlySet<string> pinned) =>
+        !string.IsNullOrWhiteSpace(profileName) && pinned.Contains(profileName.Trim());
+
     public void EnsureDrsBaseline(bool trusted) => _baseline.EnsureCreated(trusted);
 
     public bool DrsBaselineTrusted => _baseline.Load().Trusted;
@@ -311,7 +314,7 @@ public sealed class PresetOverrideService : IPresetOverrideService
                         for (int i = 0; i < names.Count; i++)
                         {
                             ct.ThrowIfCancellationRequested();
-                            if (pinned.Contains(names[i]))
+                            if (ShouldSkipProfileInGlobalSweep(names[i], pinned))
                                 continue; // User pinned custom per-game settings; protect from global sweep.
                             try
                             {
@@ -360,7 +363,7 @@ public sealed class PresetOverrideService : IPresetOverrideService
                                 var profileName = profile.Name;
                                 // Retry this game on the next run even if the driver rejects this write.
                                 indexedNames.Add(profileName);
-                                if (pinned.Contains(profileName))
+                                if (ShouldSkipProfileInGlobalSweep(profileName, pinned))
                                     continue; // User pinned custom per-game settings; protect from global sweep.
                                 CaptureBeforeFirstWrite(profile, profileName);
                                 ApplyToProfile(profile, presetValue, options);

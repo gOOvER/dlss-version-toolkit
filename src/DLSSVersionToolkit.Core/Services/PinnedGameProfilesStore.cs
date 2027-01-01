@@ -64,18 +64,21 @@ public sealed class PinnedGameProfilesStore
     public bool IsPinned(string profileName)
     {
         if (string.IsNullOrWhiteSpace(profileName)) return false;
-        return GetPinnedSet().Contains(profileName);
+        return GetPinnedSet().Contains(profileName.Trim());
     }
 
     public bool SetPinned(string profileName, bool pinned)
     {
         if (string.IsNullOrWhiteSpace(profileName)) return false;
+        var normalized = profileName.Trim();
         lock (_lock)
         {
             var data = Load();
-            var set = new HashSet<string>(data.PinnedProfiles, StringComparer.OrdinalIgnoreCase);
-            if (pinned) set.Add(profileName);
-            else set.Remove(profileName);
+            var set = new HashSet<string>(
+                data.PinnedProfiles.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            if (pinned) set.Add(normalized);
+            else set.Remove(normalized);
 
             data.PinnedProfiles = set.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             data.UpdatedAt = DateTime.UtcNow;

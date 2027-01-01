@@ -40,10 +40,11 @@ src/
 │   ├── Converters/
 │   ├── MainWindow.xaml                  # sidebar-dashboard UI
 │   └── App.xaml                         # theme, styles, startup
-└── DLSSVersionToolkit.sln               # 3 projects: Core, app, Tests
+└── DLSSVersionToolkit.sln               # 4 projects: Core, app, Tests, Wpf.Tests
 
 tests/
-└── DLSSVersionToolkit.Tests/            # xUnit, 36 files
+├── DLSSVersionToolkit.Tests/            # xUnit, 37 files
+└── DLSSVersionToolkit.Wpf.Tests/        # xUnit (net10.0-windows), ViewModel & Converter tests
 ```
 
 The single-file `DLSSVersionToolkit.exe` (~4 MB, framework-dependent) is produced by CI on each

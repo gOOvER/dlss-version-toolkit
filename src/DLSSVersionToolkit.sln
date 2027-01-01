@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DLSSVersionToolkit", "DLSSV
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DLSSVersionToolkit.Tests", "..\tests\DLSSVersionToolkit.Tests\DLSSVersionToolkit.Tests.csproj", "{FFF27417-94BC-47A2-8759-6674A8E4E90A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DLSSVersionToolkit.Wpf.Tests", "..\tests\DLSSVersionToolkit.Wpf.Tests\DLSSVersionToolkit.Wpf.Tests.csproj", "{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{FFF27417-94BC-47A2-8759-6674A8E4E90A}.Release|x64.Build.0 = Release|Any CPU
 		{FFF27417-94BC-47A2-8759-6674A8E4E90A}.Release|x86.ActiveCfg = Release|Any CPU
 		{FFF27417-94BC-47A2-8759-6674A8E4E90A}.Release|x86.Build.0 = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|x64.Build.0 = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Debug|x86.Build.0 = Debug|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|x64.ActiveCfg = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|x64.Build.0 = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|x86.ActiveCfg = Release|Any CPU
+		{58A9D3B3-C8E1-4E1A-845C-F8F819578EC2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
