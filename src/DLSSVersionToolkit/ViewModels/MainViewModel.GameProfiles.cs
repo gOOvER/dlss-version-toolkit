@@ -56,7 +56,9 @@ public partial class MainViewModel
     private int _gameFgMultiplier = 2;
 
     public bool GameFgMultiplierEnabled =>
-        !IsSavingGameProfile && (GameFgMode == DlssgMode.On || GameFgMode == DlssgMode.Dynamic);
+        !IsSavingGameProfile &&
+        DetectedGpu.SupportsFrameGeneration &&
+        (GameFgMode == DlssgMode.On || GameFgMode == DlssgMode.Dynamic);
 
     [ObservableProperty]
     private bool _gameProfilePinned = true;
@@ -107,34 +109,39 @@ public partial class MainViewModel
     [RelayCommand]
     private void ApplyQuickPresetQuality()
     {
-        GameSrPreset = DlssPreset.L;
-        GameRrPreset = DlssPresetDisplay.RayReconstructionDefault;
-        GameFgPreset = DlssPreset.B;
-        GameFgMode = DlssgMode.Dynamic;
-        GameFgMultiplier = 4;
-        GameProfilePinned = true;
-        GameProfileStatus = "Loaded 'Quality / Path Tracing' template — click Apply to Game to write to driver.";
+        var template = DetectedGpu.BuildQualityQuickPreset();
+        GameSrPreset = template.SrPreset;
+        GameRrPreset = template.RrPreset;
+        GameFgPreset = template.FgPreset;
+        GameFgMode = template.FgMode;
+        GameFgMultiplier = template.FgMultiplier;
+        GameProfilePinned = template.PinProfile;
+        GameProfileStatus = $"Loaded 'Quality / Path Tracing' ({template.Summary}) — click Apply to Game to write to driver.";
     }
 
     [RelayCommand]
     private void ApplyQuickPresetCompetitive()
     {
-        GameSrPreset = DlssPreset.K;
-        GameRrPreset = DlssPreset.Default;
-        GameFgPreset = DlssPreset.Default;
-        GameFgMode = DlssgMode.Off;
-        GameProfilePinned = true;
-        GameProfileStatus = "Loaded 'Competitive / Low Latency' template — click Apply to Game to write to driver.";
+        var template = DetectedGpu.BuildCompetitiveQuickPreset();
+        GameSrPreset = template.SrPreset;
+        GameRrPreset = template.RrPreset;
+        GameFgPreset = template.FgPreset;
+        GameFgMode = template.FgMode;
+        GameFgMultiplier = template.FgMultiplier;
+        GameProfilePinned = template.PinProfile;
+        GameProfileStatus = $"Loaded 'Competitive / Low Latency' ({template.Summary}) — click Apply to Game to write to driver.";
     }
 
     [RelayCommand]
     private void ApplyQuickPresetStock()
     {
-        GameSrPreset = DlssPreset.Default;
-        GameRrPreset = DlssPreset.Default;
-        GameFgPreset = DlssPreset.Default;
-        GameFgMode = DlssgMode.Disabled;
-        GameProfilePinned = false;
+        var template = DetectedGpu.BuildDefaultQuickPreset();
+        GameSrPreset = template.SrPreset;
+        GameRrPreset = template.RrPreset;
+        GameFgPreset = template.FgPreset;
+        GameFgMode = template.FgMode;
+        GameFgMultiplier = template.FgMultiplier;
+        GameProfilePinned = template.PinProfile;
         GameProfileStatus = "Loaded 'NVIDIA Default' template — click Apply to Game (or Reset Game) to restore defaults.";
     }
 
@@ -247,9 +254,9 @@ public partial class MainViewModel
         {
             var options = new PresetApplyOptions
             {
-                EnableSuperResolution = true,
-                EnableRayReconstruction = true,
-                EnableFrameGeneration = true,
+                EnableSuperResolution = DetectedGpu.SupportsSuperResolution,
+                EnableRayReconstruction = DetectedGpu.SupportsRayReconstruction,
+                EnableFrameGeneration = DetectedGpu.SupportsFrameGeneration,
                 RayReconstructionPreset = GameRrPreset,
                 FrameGenerationPreset = GameFgPreset,
                 FrameGenerationMode = GameFgMode,

@@ -367,6 +367,13 @@
                             <TextBlock Text="{Binding VersionStatusMessage, FallbackValue='Scan to check your DLSS versions and presets.'}"
                                        FontSize="13" Foreground="{StaticResource Text3Brush}" Margin="0,3,0,0"/>
                         </StackPanel>
+                        <!-- Hardware GPU capability badge -->
+                        <Border Grid.Column="1" VerticalAlignment="Center" Background="{StaticResource Panel1Brush}"
+                                BorderBrush="{StaticResource HairlineStrongBrush}" BorderThickness="1" CornerRadius="2" Padding="10,5"
+                                ToolTip="Detected NVIDIA GPU hardware and supported DLSS features.">
+                            <TextBlock Text="{Binding GpuBadgeText}" FontFamily="Consolas" FontSize="11"
+                                       Foreground="{StaticResource Text2Brush}"/>
+                        </Border>
                     </Grid>
 
                     <!-- Quick guide card (first run, or via HELP > Quick Guide) -->
@@ -535,7 +542,7 @@
                                           MinWidth="210" FontSize="12"
                                           Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
                                           BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}">
+                                          IsEnabled="{Binding CanConfigureSrRr}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
@@ -552,7 +559,7 @@
                                           MinWidth="120" FontSize="12"
                                           Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
                                           BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}">
+                                          IsEnabled="{Binding CanConfigureSrRr}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
@@ -569,7 +576,7 @@
                                           MinWidth="120" FontSize="12"
                                           Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
                                           BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}">
+                                          IsEnabled="{Binding CanConfigureFg}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
@@ -594,7 +601,7 @@
                                           MinWidth="140" FontSize="12"
                                           Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
                                           BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}">
+                                          IsEnabled="{Binding CanConfigureFg}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
@@ -620,6 +627,11 @@
                                 </ComboBox>
                             </StackPanel>
                         </Grid>
+
+                        <!-- Hardware capability notice when GPU lacks FG or MFG -->
+                        <TextBlock Text="{Binding GpuLimitationNote}" FontSize="11" Foreground="{StaticResource AmberBrush}"
+                                   Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <!-- Update All -->
@@ -1003,17 +1015,28 @@
                                 <TextBlock Text="{Binding SelectedGameProfile.Name, FallbackValue='No game selected'}"
                                            FontSize="18" FontWeight="Bold" Foreground="{StaticResource NvidiaGreenBrush}"/>
                                 <TextBlock Text="{Binding GameProfileStatus}" FontSize="12"
-                                           Foreground="{StaticResource Text2Brush}" Margin="0,4,0,18" TextWrapping="Wrap"/>
+                                           Foreground="{StaticResource Text2Brush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+
+                                <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                        BorderThickness="1" CornerRadius="2" Padding="10,6" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding GpuBadgeText}" FontFamily="Consolas" FontSize="11"
+                                                   Foreground="{StaticResource Text2Brush}"/>
+                                        <TextBlock Text="{Binding GpuLimitationNote}" FontSize="11" Foreground="{StaticResource AmberBrush}"
+                                                   Margin="0,3,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    </StackPanel>
+                                </Border>
 
                                 <StackPanel IsEnabled="{Binding HasSelectedGameProfile}">
                                     <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                     <WrapPanel Margin="0,0,0,16">
                                         <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
                                                 Command="{Binding ApplyQuickPresetQualityCommand}"
-                                                ToolTip="SR Preset L · RR Preset F · FG Preset B · Dynamic 4x · Pinned"/>
+                                                ToolTip="{Binding QuickPresetQualityTooltip}"/>
                                         <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
                                                 Command="{Binding ApplyQuickPresetCompetitiveCommand}"
-                                                ToolTip="SR Preset K · RR Default · FG Off · Pinned"/>
+                                                ToolTip="{Binding QuickPresetCompetitiveTooltip}"/>
                                         <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
                                                 Command="{Binding ApplyQuickPresetStockCommand}"
                                                 ToolTip="All presets Default · Unpinned"/>
@@ -1023,7 +1046,8 @@
                                     <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
                                               MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
                                               Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                              IsEnabled="{Binding GameCanConfigureSrRr}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
@@ -1035,7 +1059,8 @@
                                     <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
                                               MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
                                               Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                              IsEnabled="{Binding GameCanConfigureSrRr}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
@@ -1047,7 +1072,8 @@
                                     <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
                                               MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
                                               Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                              IsEnabled="{Binding GameCanConfigureFg}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
@@ -1065,7 +1091,8 @@
                                             <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
                                                       MinWidth="160" FontSize="12"
                                                       Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5">
+                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                      IsEnabled="{Binding GameCanConfigureFg}">
                                                 <ComboBox.ItemTemplate>
                                                     <DataTemplate>
                                                         <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>

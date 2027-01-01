@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **GPU Hardware Capability Detection (`GpuCapabilityService`)**: Detects the primary NVIDIA GPU via NvAPI and classifies DLSS support by architecture tier (Blackwell RTX 50+ with MFG/Dynamic up to 6x, Ada Lovelace RTX 40 with 2x Fixed FG, Turing/Ampere RTX 20/30 with SR/RR only, and non-RTX GPUs).
+- **Hardware Badge & Limitation Notices**: Displays the detected GPU and supported DLSS features in both the Dashboard and Game Profiles views, disables unsupported Frame Generation controls on RTX 20/30 or non-RTX GPUs, and caps FG mode/multiplier on RTX 40 to Fixed 2x.
+
+### Changed
+- **Hardware-Aware Quick Presets**: Updated Game Profile Quick Presets (**Quality / Path Tracing** now uses SR Preset K + RR Preset F and adapts FG to Dynamic 4x on RTX 50+, Fixed 2x on RTX 40, or Disabled on RTX 20/30; **Competitive / Low Latency** adapts FG mode accordingly) with dynamic hardware-specific tooltips.
+
 ## [0.82] - 2026-12-31
 
 ### Added

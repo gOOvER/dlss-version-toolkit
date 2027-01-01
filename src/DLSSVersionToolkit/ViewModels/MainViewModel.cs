@@ -81,6 +81,9 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     private bool _isUpdatingAll;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfigureSrRr))]
+    [NotifyPropertyChangedFor(nameof(CanConfigureFg))]
+    [NotifyPropertyChangedFor(nameof(FgMultiplierEnabled))]
     private bool _isApplyingPreset;
 
     // Determinate apply progress (v0.0.39). Value 0-100; indeterminate only until the first
@@ -206,6 +209,7 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     private ObservableCollection<DlssgMode> _availableFgModes = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FgMultiplierEnabled))]
     private DlssgMode _selectedFgMode = DlssPresetDisplay.FrameGenModeDefault;
 
     [ObservableProperty]
@@ -213,14 +217,38 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
 
     [ObservableProperty]
     private int _selectedFgMultiplier = DlssPresetDisplay.FrameGenMultiplierDefault;  // 6x
-    private bool _fgMultiplierEnabled = true;
-    // FG multiplier only has meaning when the mode is Fixed or Dynamic — in Off/Auto/
-    // Don't change the driver ignores it. (v0.0.47) gate the secondary knob off its parent.
-    public bool FgMultiplierEnabled { get => _fgMultiplierEnabled; set { if (_fgMultiplierEnabled != value) { _fgMultiplierEnabled = value; OnPropertyChanged(); } } }
-    partial void OnSelectedFgModeChanged(DlssgMode value)
-    {
-        FgMultiplierEnabled = value == DlssgMode.On || value == DlssgMode.Dynamic;
-    }
+
+    // FG multiplier only has meaning when the GPU supports FG and the mode is Fixed or Dynamic —
+    // in Off/Auto/Don't change the driver ignores it. (v0.0.47 / v0.83) gate off parent + hardware.
+    public bool FgMultiplierEnabled =>
+        !IsApplyingPreset &&
+        DetectedGpu.SupportsFrameGeneration &&
+        (SelectedFgMode == DlssgMode.On || SelectedFgMode == DlssgMode.Dynamic);
+
+    // --- Hardware GPU capability detection (v0.83) ---
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GpuBadgeText))]
+    [NotifyPropertyChangedFor(nameof(GpuLimitationNote))]
+    [NotifyPropertyChangedFor(nameof(HasGpuLimitationNote))]
+    [NotifyPropertyChangedFor(nameof(CanConfigureSrRr))]
+    [NotifyPropertyChangedFor(nameof(CanConfigureFg))]
+    [NotifyPropertyChangedFor(nameof(FgMultiplierEnabled))]
+    [NotifyPropertyChangedFor(nameof(GameCanConfigureSrRr))]
+    [NotifyPropertyChangedFor(nameof(GameCanConfigureFg))]
+    [NotifyPropertyChangedFor(nameof(GameFgMultiplierEnabled))]
+    [NotifyPropertyChangedFor(nameof(QuickPresetQualityTooltip))]
+    [NotifyPropertyChangedFor(nameof(QuickPresetCompetitiveTooltip))]
+    private GpuCapabilities _detectedGpu = GpuCapabilities.Unknown;
+
+    public string GpuBadgeText => DetectedGpu.BadgeText;
+    public string GpuLimitationNote => DetectedGpu.LimitationNote;
+    public bool HasGpuLimitationNote => !string.IsNullOrEmpty(DetectedGpu.LimitationNote);
+    public bool CanConfigureSrRr => !IsApplyingPreset && DetectedGpu.SupportsSuperResolution;
+    public bool CanConfigureFg => !IsApplyingPreset && DetectedGpu.SupportsFrameGeneration;
+    public bool GameCanConfigureSrRr => DetectedGpu.SupportsSuperResolution;
+    public bool GameCanConfigureFg => DetectedGpu.SupportsFrameGeneration;
+    public string QuickPresetQualityTooltip => DetectedGpu.BuildQualityQuickPreset().Summary;
+    public string QuickPresetCompetitiveTooltip => DetectedGpu.BuildCompetitiveQuickPreset().Summary;
 
     [ObservableProperty]
     private string _currentPresetStatus = "";
@@ -260,6 +288,7 @@ private readonly IDlssIndicatorService _dlssIndicatorService;
     private readonly NvidiaOtaService _otaService = new();
     private readonly OtaPayloadDownloader _otaDownloader = new();
     private readonly PinnedGameProfilesStore _pinnedProfiles = new();
+    private readonly IGpuCapabilityService _gpuCapabilityService;
 
     public string AppVersionDisplay { get; } =
         $"v{AppUpdateService.ToDisplayVersion(AppUpdateService.GetCurrentVersion())}";
@@ -287,7 +316,8 @@ public MainViewModel(
     IPresetOverrideService presetOverrideService,
     IVersionComparer versionComparer,
     ILocalDllImportService localDllImportService,
-    IOverrideManifestService overrideManifestService)
+    IOverrideManifestService overrideManifestService,
+    IGpuCapabilityService? gpuCapabilityService = null)
 {
  _scanService = scanService;
  _upgradeService = upgradeService;
@@ -303,6 +333,7 @@ _dlssIndicatorService = dlssIndicatorService;
 _versionComparer = versionComparer;
 _localDllImportService = localDllImportService;
 _overrideManifestService = overrideManifestService;
+_gpuCapabilityService = gpuCapabilityService ?? new GpuCapabilityService();
 _resetService = new OverrideResetService(overrideManifestService);
 
 IsDlssIndicatorEnabled = _dlssIndicatorService.IsEnabled();
@@ -565,6 +596,9 @@ private void LoadPresetDefaults()
 	{
 		try
 		{
+			var gpuCaps = _gpuCapabilityService.DetectPrimaryGpu();
+			ApplyGpuCapabilitiesOnUi(gpuCaps);
+
 			if (!_presetOverrideService.IsAvailable)
 			{
 				SetPresetStatusOnUi(null, "N/A (NvAPI unavailable)");
@@ -590,6 +624,43 @@ private void LoadPresetDefaults()
 			Debug.WriteLine($"DetectCurrentPresetSafe failed: {ex.Message}");
 			SetPresetStatusOnUi(null, "Detection failed");
 		}
+	}
+
+	private void ApplyGpuCapabilitiesOnUi(GpuCapabilities caps)
+	{
+		var dispatcher = System.Windows.Application.Current?.Dispatcher;
+		void Apply()
+		{
+			DetectedGpu = caps;
+			AvailableFgModes = new ObservableCollection<DlssgMode>(caps.SupportedFgModes);
+			AvailableFgMultipliers = new ObservableCollection<int>(caps.SupportedFgMultipliers);
+
+			if (!caps.SupportsFrameGeneration)
+			{
+				SelectedFgPreset = DlssPreset.Default;
+				SelectedFgMode = DlssgMode.Disabled;
+				SelectedFgMultiplier = 2;
+				GameFgPreset = DlssPreset.Default;
+				GameFgMode = DlssgMode.Disabled;
+				GameFgMultiplier = 2;
+			}
+			else
+			{
+				if (!caps.SupportedFgModes.Contains(SelectedFgMode))
+					SelectedFgMode = caps.RecommendedFgMode;
+				if (!caps.SupportedFgMultipliers.Contains(SelectedFgMultiplier))
+					SelectedFgMultiplier = caps.RecommendedFgMultiplier;
+				if (!caps.SupportedFgModes.Contains(GameFgMode))
+					GameFgMode = caps.RecommendedFgMode;
+				if (!caps.SupportedFgMultipliers.Contains(GameFgMultiplier))
+					GameFgMultiplier = caps.RecommendedFgMultiplier;
+			}
+		}
+
+		if (dispatcher == null || dispatcher.CheckAccess())
+			Apply();
+		else
+			dispatcher.BeginInvoke(Apply);
 	}
 
 private void SetPresetStatusOnUi(DlssPreset? preset, string status)
@@ -860,12 +931,18 @@ private async Task SuggestVersionGatedPresetAsync()
 [RelayCommand]
 private async Task ResetSelectionsAsync()
 {
+	var defaultFgPreset = DetectedGpu.SupportsFrameGeneration
+		? DlssPresetDisplay.FrameGenerationDefault
+		: DlssPreset.Default;
+	var defaultFgMode = DetectedGpu.RecommendedFgMode;
+	var defaultFgMult = DetectedGpu.RecommendedFgMultiplier;
+
 	var confirm = ThemedMessageBox.Show(
 		"Reset all preset selections to their recommended defaults?\n\n" +
 		$"  Super Resolution : {DlssPresetDisplay.GetShortLabel(DlssPresetDisplay.SuperResolutionDefault)}\n" +
 		$"  Ray Reconstruction: {DlssPresetDisplay.GetShortLabel(DlssPresetDisplay.RayReconstructionDefault)}\n" +
-		$"  Frame Generation : {DlssPresetDisplay.GetShortLabel(DlssPresetDisplay.FrameGenerationDefault)}\n" +
-		$"  FG mode / multiplier: {DlssPresetDisplay.GetModeLabel(DlssPresetDisplay.FrameGenModeDefault)} / {DlssPresetDisplay.FrameGenMultiplierDefault}x\n\n" +
+		$"  Frame Generation : {DlssPresetDisplay.GetShortLabel(defaultFgPreset)}\n" +
+		$"  FG mode / multiplier: {DlssPresetDisplay.GetModeLabel(defaultFgMode)} / {defaultFgMult}x\n\n" +
 		"This only changes the selections in this app. Nothing is written to your driver until " +
 		"you apply.",
 		"Reset selections", MessageBoxButton.OKCancel, MessageBoxImage.Question);
@@ -875,9 +952,9 @@ private async Task ResetSelectionsAsync()
 
 	SelectedPreset = DlssPresetDisplay.SuperResolutionDefault;
 	SelectedRrPreset = DlssPresetDisplay.RayReconstructionDefault;
-	SelectedFgPreset = DlssPresetDisplay.FrameGenerationDefault;
-	SelectedFgMode = DlssPresetDisplay.FrameGenModeDefault;
-	SelectedFgMultiplier = DlssPresetDisplay.FrameGenMultiplierDefault;
+	SelectedFgPreset = defaultFgPreset;
+	SelectedFgMode = defaultFgMode;
+	SelectedFgMultiplier = defaultFgMult;
 
 	try
 	{

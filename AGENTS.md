@@ -1,6 +1,6 @@
 # dlss-version-toolkit Development Guidelines
 
-Hand-maintained. Last updated: 2026-12-31 (v0.82).
+Hand-maintained. Last updated: 2027-01-01 (v0.83).
 
 > Regenerate this file when shipping a release that changes structure, commands, or a standing
 > lesson. There is no generator — the previous header claimed to be machine-derived from feature
@@ -18,7 +18,7 @@ Hardcodet.NotifyIcon.Wpf, NvAPIWrapper.Net (DRS), SharpCompress.
 
 ```text
 src/
-├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 36 services
+├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 37 services
 │   ├── Models/                         # AppSettings, DlssPreset, OverrideManifest,
 │   │                                   #   UpdateRunReport, ScanResult, ...
 │   └── Services/
@@ -43,7 +43,7 @@ src/
 └── DLSSVersionToolkit.sln               # 3 projects: Core, app, Tests
 
 tests/
-└── DLSSVersionToolkit.Tests/            # xUnit, 35 files
+└── DLSSVersionToolkit.Tests/            # xUnit, 36 files
 ```
 
 The single-file `DLSSVersionToolkit.exe` (~4 MB, framework-dependent) is produced by CI on each
@@ -94,7 +94,7 @@ spending a CI round-trip:** port its predicate to Python, run it against
 
 Read these before touching version logic, path logic, or any report.
 
-**DLL bytes are the only version authority.** *Nine* separate bugs came from deriving a version or
+**DLL bytes are the only version authority.** _Nine_ separate bugs came from deriving a version or
 status from a stale non-DLL source (a sidecar config, a folder name, a session field, a
 source-folder scan, the version a run intended to write). Use `FileVersionInfo` via
 `DllVersionReader`. Corollary: when a fix changes which source wins, audit every other consumer of
@@ -102,7 +102,7 @@ those sources in the same pass.
 
 **This rule was stated here for six releases and kept being broken anyway** — instances seven,
 eight and nine (config-derived grid cells, a DLSSNR column with no DLL read at all, a completion
-dialog assembled before the writes it described) all landed *after* it was written down. A rule in
+dialog assembled before the writes it described) all landed _after_ it was written down. A rule in
 prose is a suggestion. It is now enforced by `VersionAuthorityTests`: no version field may be
 assigned from parsed text, no service may call `FileVersionInfo.GetVersionInfo` outside
 `DllVersionReader`, the three status codes have one definition each, and applied state must come
@@ -110,7 +110,7 @@ from `AppliedVersionVerifier` rather than from intent. Add a tenth surface and C
 
 **A report describes an operation's effect, not its input.** Any summary string assigned before
 the last write is a prediction. v0.69's dialog printed override versions computed at Step 2b —
-before AnWave and Streamline wrote — beside the version the run *meant* to install, and the two
+before AnWave and Streamline wrote — beside the version the run _meant_ to install, and the two
 disagreed on screen.
 
 **"Latest" is not one question.** GitHub publishes the SDK you build against; NVIDIA's OTA
@@ -122,8 +122,8 @@ exists?" that omits a real published build is incomplete — but a pre-release n
 labelled as such and only wins when strictly newer.
 
 **A preference default is not a consent grant** (v0.73). `AllowOtaPayloadDownloads` ships on and
-means *prefer this source*; `OtaRedistributionAccepted` ships off and means *I accept fetching
-NVIDIA-copyrighted bytes from an undocumented endpoint whose redistribution terms are unresolved*.
+means _prefer this source_; `OtaRedistributionAccepted` ships off and means _I accept fetching
+NVIDIA-copyrighted bytes from an undocumented endpoint whose redistribution terms are unresolved_.
 Collapsing the two would let a shipped default stand in for an acceptance no user made. Both are
 required by one predicate, `OtaPayloadDownloader.IsDownloadPermitted`, enforced inside
 `DownloadAsync` rather than at the call site — a caller that omits settings fails closed to "no
@@ -147,7 +147,7 @@ only if it is itself a write root: settings is not an escape hatch out of an all
 **Access denied inside a user-owned root is not an elevation problem.** Every NGX write lands in
 `%ProgramData%\NVIDIA\NGX` or the AppData equivalent, which the user owns. Advising "run as
 Administrator" there sends people to do something that cannot work; the real cause is a game
-holding the DLL open. The whitelist/unlock paths write NVIDIA App data and *do* need elevation —
+holding the DLL open. The whitelist/unlock paths write NVIDIA App data and _do_ need elevation —
 that advice is correct there and only there.
 
 **One rule, one predicate.** Fix the set, not the copy in front of you. `%ProgramData%\NVIDIA\NGX`
@@ -163,7 +163,7 @@ manifest record and a silent overwrite on the next Update All. Also grep new gua
 comparison whose two operands are the same expression: `IsPathWithin(ngxBase, ngxBase)` shipped and
 was structurally incapable of firing.
 
-**Reconcile every report against itself.** A summary that prints an aggregate *and* a breakdown
+**Reconcile every report against itself.** A summary that prints an aggregate _and_ a breakdown
 needs something asserting `sum(parts) == aggregate`. v0.0.55's import dialog reported 11 files over
 a breakdown summing to 8 for two releases: the total was right, the breakdown printed one of two
 counters, disk state was fine and CI was green. A green outcome is not evidence the reporting is
@@ -180,7 +180,7 @@ silently dead, so Update All ran driver writes with every control live. The comp
 
 **Match a known-working reference script's mechanics first, optimize after.** Every deviation from
 JPersson77's whitelist script and from nvidiaDlssGlom's observed layout has been a suspect. The NGX
-arch prefix (160) and generic app ids (E658703/E658700) are *inferred* from tool output plus
+arch prefix (160) and generic app ids (E658703/E658700) are _inferred_ from tool output plus
 emoose/DLSSTweaks#137, not published by NVIDIA — which is why every write is backed up first.
 
 **A detector and its applier must call one shared function**, or they drift into a false "already
@@ -279,7 +279,7 @@ applied."
 > kept here; superseded implementation notes are deleted rather than annotated.
 
 - **v0.71**: LATEST AVAILABLE consults NVIDIA's OTA channel, not just GitHub. The header compared
-  installed versions against GitHub release feeds only — but those publish the *SDK* (what you
+  installed versions against GitHub release feeds only — but those publish the _SDK_ (what you
   build against) and lag what the driver loads: GitHub's newest DLSS was 310.7.0 while NVIDIA's
   own OTA channel served 310.7.128, Streamline 2.12.0 versus 2.12.128. So "UP TO DATE" was measured
   against a number that was not the newest NVIDIA ships. New `NvidiaOtaService` reads
@@ -301,8 +301,8 @@ applied."
   question: `PresetVersionRules` said RR 310.7.128+ "needs Preset F — Preset E does not engage the
   new model" (first-party observation), while `RayReconstructionDefault` — read by fresh installs
   and by the Reset button — said E. Every RR build this toolkit installs is 310.7.128+, so the
-  default was a preset that silently does nothing. Gated by asserting the default *equals the rule
-  table's answer*, so the two cannot diverge again.
+  default was a preset that silently does nothing. Gated by asserting the default _equals the rule
+  table's answer_, so the two cannot diverge again.
   - Lesson: when a codebase states a rule as data AND as a constant, the constant is the one that
     goes stale — the data was written to be read, the constant was written once.
 - **v0.69**: The completion dialog reports disk, and the dashboard is fresh when it closes.
@@ -310,14 +310,14 @@ applied."
   — before AnWave and Streamline wrote anything — so a run could print
   `Override nvngx_dlss.dll v310.7.128.0 still applied` directly above
   `AnWave: v310.7.0.0 applied (4 files)`: two contradictory answers to "what is installed", neither
-  read from the files just written. And the run's only `ScanAsync` sat *after* the modal returned,
+  read from the files just written. And the run's only `ScanAsync` sat _after_ the modal returned,
   so the header/presets/grid stayed stale behind "All done!" until the user dismissed it and hit
   Rescan. New `AppliedVersionVerifier` reads the newest `dlss_override` version folder after all
   writes; `BuildAppliedOverrideLines` binds every dialog to that read. The refresh moved into
   `EndUpdateAllProgressAsync` — the single funnel every terminal dialog already called — so a new
   dialog cannot forget it.
-  - Lesson: a report of what an operation did must be derived from the operation's *effect*, not
-    its *input*. Any summary string assigned before the last write is a prediction.
+  - Lesson: a report of what an operation did must be derived from the operation's _effect_, not
+    its _input_. Any summary string assigned before the last write is a prediction.
 - **v0.68**: Version truth — every grid cell reads its own DLL. `NgxConfigParser` had been
   deriving INSTALLED VERSIONS from `nvngx_package_config.txt` **text**, with a DLL read layered
   over only four of five components (DLSSNR had none). A component whose DLL was absent inherited
@@ -368,7 +368,7 @@ applied."
   stop re-asserting it. NR has no download channel, so it is now EXCLUDED from channelByDll
   (unknown channel never supersedes) and mapped in both dictionaries. Gate C11 pins all three.
   Import Local DLLs already handles NR correctly (it iterates the canonical set; AnWave mirrors
-  it; glom OTA copies nvngx_*.dll by wildcard). Driver-side NR override entries (610.xx) are
+  it; glom OTA copies nvngx\_\*.dll by wildcard). Driver-side NR override entries (610.xx) are
   present but non-functional — the tool does not write a speculative NR config section.
   - Lesson: a feature migration must grep EVERY consumer dict/switch of the collection it grows,
     including UI-layer ones the compiler cannot catch when keys are string literals.
@@ -393,7 +393,7 @@ applied."
   failure mode as the v0.0.48 fixed-size class, opposite mechanism). AGENTS.md: exe-size claim
   relaxed to stable `~3.99 MB` form (exact bytes pinned at v0.0.55 went stale on both later
   releases); structure diagram names ThemedMessageBox, and a new reverse gate (`EveryViewDialog_
-  IsNamedInDiagram`) enumerates `Views/*.xaml` against the fenced diagram so a new View without a
+IsNamedInDiagram`) enumerates `Views/*.xaml` against the fenced diagram so a new View without a
   diagram line reddens CI at the commit that adds it.
 - **v0.0.59**: Cosmetic cleanup closing the two deferred audit findings — all 70 native
   `MessageBox.Show` call sites routed through a themed in-app dialog (`Views.ThemedMessageBox`,
@@ -418,12 +418,12 @@ applied."
 - **v0.0.54**: Sidebar information architecture — 16 visible nav items → 10 + 4 collapsed. Deleted
   `Sync NGX from DLSS`, `Sync NGX from AnWave`, `Apply to all games` (all pure subsets of Update
   All). Update All gained a pre-flight dialog that confirms, offers local-DLL import with a folder
-  picker, and checks the folder for `nvngx_*.dll` *before* the run — a warning after minutes of
+  picker, and checks the folder for `nvngx_*.dll` _before_ the run — a warning after minutes of
   work is not a warning. Import Local DLLs promoted and amber: the one action Update All cannot do
   unattended.
 - **v0.0.53**: Never write NGX models into the driver store. Read/write path split in
   `NgxPathResolver`; seven duplicated root literals collapsed to one; tautological guard removed.
-- **v0.0.52**: Override manifest primitive — a local DLL import is a *claim* that a file outranks
+- **v0.0.52**: Override manifest primitive — a local DLL import is a _claim_ that a file outranks
   the download channel, and nothing recorded it. Plus supersede check, version-gated presets, reset.
   313 tests.
 - **v0.0.51**: Decode packed NGX version folders (`20318080` = 310.7.128) and import loose local
@@ -442,7 +442,7 @@ applied."
 - **v0.0.31**: App auto-updater — in-place exe rename-swap with rollback and a `--wait-for-pid`
   restart handshake, gated by the `CheckForAppUpdates` setting.
 - **v0.0.30**: Relicensed MIT → Apache-2.0; `NOTICE` attributes scubamount.
-- **v0.0.26 → v0.0.25**: The real preset fix — apply across BaseProfile *and* every game profile,
+- **v0.0.26 → v0.0.25**: The real preset fix — apply across BaseProfile _and_ every game profile,
   and set the SR/RR/FG override ENABLE flag ("Custom"). Preset selection alone is a no-op without
   the flag.
 - **002-dlss-gui**: Complete WPF GUI rewrite; supersedes the `001-dlss-version-checker` PowerShell
