@@ -85,6 +85,12 @@ public static class DlssPresetSettingIds
     /// <summary>NGX_DLSS_FG_OVERRIDE_RENDER_PRESET_SELECTION_ID — DLSS-FG preset selection.</summary>
     public const uint FG_RENDER_PRESET = 0x10E41DF1;
 
+    /// <summary>NGX_DLSS_SR_OVERRIDE_RESERVED_KEY1 — force DLAA (100% native) on all DLSS-SR modes (0=off, 1=force DLAA).</summary>
+    public const uint SR_OVERRIDE_DLAA_MODE = 0x10E41DF4;
+
+    /// <summary>NGX_DLSS_SR_OVERRIDE_SCALING_RATIO_ID — forced custom DLSS-SR internal render resolution scale (0=default, 33..100%).</summary>
+    public const uint SR_OVERRIDE_SCALING_RATIO = 0x10E41DF5;
+
     // --- DLSSG (Frame Generation generator) MODE + MULTIPLIER ---
     // These are a SEPARATE setting family from the FG_OVERRIDE_ENABLE / FG_RENDER_PRESET pair
     // above. Enabling the FG override and picking a render preset does NOT pick the generator
@@ -144,6 +150,54 @@ public enum DlssgMode : uint
 
     /// <summary>NGX_DLSSG_MODE_DYNAMIC — dynamic frame generation (use the dynamic max count + target FPS).</summary>
     Dynamic = 4,
+}
+
+/// <summary>
+/// Per-game DLSS Super Resolution scaling / DLAA override mode written via NVIDIA DRS
+/// (<see cref="DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE"/> / <see cref="DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO"/>).
+/// </summary>
+public enum DlssSrScalingMode : uint
+{
+    /// <summary>No scaling override — let the game choose its DLSS quality mode.</summary>
+    Default = 0,
+    /// <summary>Force DLAA (100% native resolution anti-aliasing).</summary>
+    ForceDlaa = 1,
+    /// <summary>Force 85% internal render scale (Ultra Quality+).</summary>
+    Custom85 = 85,
+    /// <summary>Force 77% internal render scale (Ultra Quality).</summary>
+    Custom77 = 77,
+    /// <summary>Force 67% internal render scale (Quality).</summary>
+    Custom67 = 67,
+    /// <summary>Force 58% internal render scale (Balanced).</summary>
+    Custom58 = 58,
+    /// <summary>Force 50% internal render scale (Performance).</summary>
+    Custom50 = 50,
+}
+
+public static class DlssSrScalingDisplay
+{
+    public static readonly IReadOnlyList<DlssSrScalingMode> AvailableModes = new[]
+    {
+        DlssSrScalingMode.Default,
+        DlssSrScalingMode.ForceDlaa,
+        DlssSrScalingMode.Custom85,
+        DlssSrScalingMode.Custom77,
+        DlssSrScalingMode.Custom67,
+        DlssSrScalingMode.Custom58,
+        DlssSrScalingMode.Custom50,
+    };
+
+    public static string GetLabel(DlssSrScalingMode mode) => mode switch
+    {
+        DlssSrScalingMode.Default => "Default (in-game quality mode)",
+        DlssSrScalingMode.ForceDlaa => "Force DLAA (100% native)",
+        DlssSrScalingMode.Custom85 => "Custom 85% (Ultra Quality+)",
+        DlssSrScalingMode.Custom77 => "Custom 77% (Ultra Quality)",
+        DlssSrScalingMode.Custom67 => "Custom 67% (Quality)",
+        DlssSrScalingMode.Custom58 => "Custom 58% (Balanced)",
+        DlssSrScalingMode.Custom50 => "Custom 50% (Performance)",
+        _ => mode.ToString()
+    };
 }
 
 /// <summary>

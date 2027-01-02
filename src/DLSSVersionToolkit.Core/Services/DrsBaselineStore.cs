@@ -50,6 +50,8 @@ public sealed class DrsBaselineStore
     {
         DlssPresetSettingIds.SR_OVERRIDE_ENABLE,
         DlssPresetSettingIds.SR_RENDER_PRESET,
+        DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE,
+        DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO,
         DlssPresetSettingIds.RR_OVERRIDE_ENABLE,
         DlssPresetSettingIds.RR_RENDER_PRESET,
         DlssPresetSettingIds.FG_OVERRIDE_ENABLE,

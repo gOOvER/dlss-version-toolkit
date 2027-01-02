@@ -23,6 +23,7 @@
         <converters:DlssPresetDescriptionConverter x:Key="DlssPresetFgDescriptionConverter" Mode="Fg"/>
         <converters:DlssgModeLabelConverter x:Key="DlssgModeLabelConverter"/>
         <converters:FrameGenMultiplierLabelConverter x:Key="FrameGenMultiplierLabelConverter"/>
+        <converters:DlssSrScalingModeLabelConverter x:Key="DlssSrScalingModeLabelConverter"/>
 
         <!-- DataGrid cell that turns green for the newest DLSS build -->
         <Style x:Key="NewestCellStyle" TargetType="DataGridCell">
@@ -435,6 +436,13 @@
                         </Expander>
 
                         <TextBlock Text="HELP" Style="{StaticResource NavGroupLabel}" Margin="16,14,16,5"/>
+                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding RunHealthCheckCommand}"
+                                ToolTip="Run a one-click diagnostics check (GPU, driver, NGX writability, DLL locks, override &amp; whitelist) and optionally copy an anonymized report.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Health Check" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ShowQuickGuideCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE897;" Style="{StaticResource SidebarIconStyle}"/>
@@ -532,8 +540,8 @@
                     </Border>
 
                     <!-- Hero version strip -->
-                    <Border Margin="28,18,28,0" Padding="20,18" Background="{StaticResource Panel1Brush}"
-                            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1,1,1,1">
+                    <Border Margin="28,18,28,0" Padding="20,18" CornerRadius="6" Background="{StaticResource Panel1Brush}"
+                            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
                         <Border.Resources>
                             <Style TargetType="TextBlock" x:Key="HeroKey">
                                 <Setter Property="Foreground" Value="{StaticResource Text3Brush}"/>
@@ -647,143 +655,165 @@
                         </Grid>
                     </Border>
 
-                    <!-- Primary action & preset controls (left-aligned with the dashboard card) -->
-                    <StackPanel Margin="28,16,28,0">
-                        <!-- Override preset pickers: SR / RR / FG, each independent -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
+                    <!-- Global Override Presets Card (modern, structured 3-column layout + action bar) -->
+                    <Border Margin="28,16,28,0" Padding="20,16" CornerRadius="6"
+                            Background="{StaticResource Panel1Brush}"
+                            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <!-- Card header -->
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="GLOBAL OVERRIDE PRESETS" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{StaticResource NvidiaGreenBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding CurrentPresetStatus, FallbackValue=''}"
+                                           FontSize="11" Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
+                            </Grid>
 
-                            <!-- DLSS-SR (Super Resolution) — the main upscaling preset -->
-                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
-                                           ToolTip="DLSS Super Resolution render preset (the main upscaler). Recommended: L."/>
-                                <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding SelectedPreset}"
-                                          MinWidth="210" FontSize="12"
-                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding CanConfigureSrRr}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
+                            <!-- Row 1: SR / RR / FG render presets in equal-width 3-column grid -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
 
-                            <!-- DLSS-RR (Ray Reconstruction) — independent preset; recommended F -->
-                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
-                                           ToolTip="DLSS Ray Reconstruction (denoiser) render preset. Recommended: F."/>
-                                <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding SelectedRrPreset}"
-                                          MinWidth="120" FontSize="12"
-                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding CanConfigureSrRr}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <!-- DLSS-FG (Frame Generation) — independent preset; recommended B -->
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
-                                           ToolTip="DLSS Frame Generation render preset. Recommended: B (higher quality than A)."/>
-                                <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding SelectedFgPreset}"
-                                          MinWidth="120" FontSize="12"
-                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding CanConfigureFg}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- DLSS-FG generator MODE + MULTIPLIER (Fixed/Dynamic + 2x..6x) -->
-                        <Grid Margin="0,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- FG generator mode -->
-                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
-                                           ToolTip="Frame Generation mode. Dynamic adapts the multiplier to hit the target FPS (recommended); Fixed uses a constant multiplier. 'Don't change' leaves the driver/NVIDIA App value untouched."/>
-                                <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding SelectedFgMode}"
-                                          MinWidth="140" FontSize="12"
-                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding CanConfigureFg}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
-
-                            <!-- FG multiplier (Nx) -->
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
-                                           ToolTip="Frame multiplier (the 'Nx'). In Fixed mode this is the constant multiplier; in Dynamic mode it's the cap. Ignored when mode is Off/Auto/Don't change."/>
-                                <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding SelectedFgMultiplier}"
-                                          MinWidth="100" FontSize="12"
-                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5" VerticalAlignment="Center"
-                                          IsEnabled="{Binding FgMultiplierEnabled}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- Hardware capability notice when GPU lacks FG or MFG -->
-                        <TextBlock Text="{Binding GpuLimitationNote}" FontSize="11" Foreground="{StaticResource AmberBrush}"
-                                   Margin="0,8,0,0" TextWrapping="Wrap"
-                                   Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <!-- Update All -->
-                            <Button Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left"
-                                    Command="{Binding OneClickUpdateAllCommand}"
-                                    ToolTip="One click: applies the whitelist, unlocks unsupported games, pushes the selected presets to every game, downloads the latest Streamline and DLSS SDKs and syncs them to NGX, and sets up AnWave.">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="⟳  Update All" FontWeight="SemiBold"/>
+                                <!-- DLSS-SR -->
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"
+                                               ToolTip="DLSS Super Resolution render preset (the main upscaler). Recommended: L."/>
+                                    <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding SelectedPreset}"
+                                              FontSize="12" HorizontalAlignment="Stretch"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="10,6"
+                                              IsEnabled="{Binding CanConfigureSrRr}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
                                 </StackPanel>
-                            </Button>
-                            <Button Content="↺  Default selections" Style="{StaticResource DarkButtonStyle}"
-                                    HorizontalAlignment="Left" Margin="10,0,0,0"
-                                    Command="{Binding ResetSelectionsCommand}"
-                                    IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}"
-                                    ToolTip="Restores every dropdown above to its recommended default (SR L, RR F, FG B, Dynamic 6x) and clears the saved selections. Changes nothing on your driver until you apply."/>
-                            <Button Style="{StaticResource DangerButtonStyle}"
-                                    HorizontalAlignment="Left" Margin="8,0,0,0"
-                                    Command="{Binding ResetOverridesCommand}"
-                                    IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}"
-                                    AutomationProperties.Name="Reset all overrides"
-                                    ToolTip="UNDO: turns off the driver preset overrides, restores nvngx_config.txt and the DLSS indicator to how they were before this app, and clears imported-override records. Asks for confirmation first.">
-                                <TextBlock><Run Text="⟲"/><Run Text="  Reset all overrides…"/></TextBlock>
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
 
-                    <!-- Current preset status line -->
-                    <TextBlock Margin="28,8,28,0" FontSize="11" Foreground="{StaticResource Text3Brush}"
-                               Text="{Binding CurrentPresetStatus, FallbackValue=''}"/>
+                                <!-- DLSS-RR -->
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"
+                                               ToolTip="DLSS Ray Reconstruction (denoiser) render preset. Recommended: F."/>
+                                    <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding SelectedRrPreset}"
+                                              FontSize="12" HorizontalAlignment="Stretch"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="10,6"
+                                              IsEnabled="{Binding CanConfigureSrRr}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <!-- DLSS-FG -->
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"
+                                               ToolTip="DLSS Frame Generation render preset. Recommended: B (higher quality than A)."/>
+                                    <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding SelectedFgPreset}"
+                                              FontSize="12" HorizontalAlignment="Stretch"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="10,6"
+                                              IsEnabled="{Binding CanConfigureFg}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Row 2: Frame Generation mode & multiplier -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"
+                                               ToolTip="Frame Generation mode. Dynamic adapts the multiplier to hit the target FPS (recommended); Fixed uses a constant multiplier."/>
+                                    <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding SelectedFgMode}"
+                                              FontSize="12" HorizontalAlignment="Stretch"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="10,6"
+                                              IsEnabled="{Binding CanConfigureFg}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"
+                                               ToolTip="Frame multiplier (2x..6x). In Fixed mode this is constant; in Dynamic mode it is the cap."/>
+                                    <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding SelectedFgMultiplier}"
+                                              FontSize="12" HorizontalAlignment="Stretch"
+                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="10,6"
+                                              IsEnabled="{Binding FgMultiplierEnabled}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="4" Text="{Binding GpuLimitationNote}" FontSize="11"
+                                           Foreground="{StaticResource AmberBrush}" VerticalAlignment="Bottom"
+                                           Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            </Grid>
+
+                            <!-- Divider + Action Bar -->
+                            <Border Height="1" Background="{StaticResource HairlineBrush}" Margin="0,16,0,14"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <Button Style="{StaticResource SolidGreenButtonStyle}"
+                                            Command="{Binding OneClickUpdateAllCommand}"
+                                            ToolTip="One click: applies the whitelist, unlocks unsupported games, pushes the selected presets to every game, downloads the latest Streamline and DLSS SDKs and syncs them to NGX, and sets up AnWave.">
+                                        <TextBlock Text="⟳  Update All" FontWeight="SemiBold"/>
+                                    </Button>
+                                    <Button Content="↺  Default selections" Style="{StaticResource DarkButtonStyle}"
+                                            Margin="10,0,0,0"
+                                            Command="{Binding ResetSelectionsCommand}"
+                                            IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}"
+                                            ToolTip="Restores every dropdown above to its recommended default (SR L, RR F, FG B, Dynamic 6x) and clears the saved selections. Changes nothing on your driver until you apply."/>
+                                </StackPanel>
+
+                                <Button Grid.Column="2" Style="{StaticResource DangerButtonStyle}"
+                                        Command="{Binding ResetOverridesCommand}"
+                                        IsEnabled="{Binding IsApplyingPreset, Converter={StaticResource InverseBoolConverter}}"
+                                        AutomationProperties.Name="Reset all overrides"
+                                        ToolTip="UNDO: turns off the driver preset overrides, restores nvngx_config.txt and the DLSS indicator to how they were before this app, and clears imported-override records. Asks for confirmation first.">
+                                    <TextBlock><Run Text="⟲"/><Run Text="  Reset all overrides…"/></TextBlock>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
 
                     <!-- Installed Versions -->
                     <Grid Margin="28,22,28,8">
@@ -1086,11 +1116,15 @@
                             <WrapPanel Grid.Row="1" Margin="0,0,0,6">
                                 <CheckBox IsChecked="{Binding ShowInstalledGamesOnly}"
                                           Content="{Binding InstalledOnlyToggleLabel}"
-                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,12,2"
-                                          ToolTip="Filter to games detected on this PC (Steam, Epic Games, NVIDIA App)."/>
+                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,10,2"
+                                          ToolTip="Filter to games detected on this PC (Steam, Epic, GOG, Xbox/Game Pass, Battle.net, NVIDIA App)."/>
                                 <CheckBox IsChecked="{Binding ShowPinnedGamesOnly}"
                                           Content="{Binding PinnedOnlyToggleLabel}"
-                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,0,2"/>
+                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,10,2"/>
+                                <CheckBox IsChecked="{Binding ShowModifiedGamesOnly}"
+                                          Content="{Binding ModifiedOnlyToggleLabel}"
+                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,0,2"
+                                          ToolTip="Filter to saved game profiles whose settings differ from the global dashboard presets."/>
                             </WrapPanel>
 
                             <TextBlock Grid.Row="2" Text="{Binding GamesFreshness}" FontSize="10"
@@ -1177,101 +1211,154 @@
                                         <ColumnDefinition Width="250"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <!-- Left column: preset & FG controls -->
+                                    <!-- Left column: cleanly grouped preset & FG cards -->
                                     <StackPanel Grid.Column="0" IsEnabled="{Binding HasSelectedGameProfile}">
-                                        <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                        <WrapPanel Margin="0,0,0,14">
-                                            <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
-                                                    Command="{Binding ApplyQuickPresetQualityCommand}"
-                                                    ToolTip="{Binding QuickPresetQualityTooltip}"/>
-                                            <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
-                                                    Command="{Binding ApplyQuickPresetCompetitiveCommand}"
-                                                    ToolTip="{Binding QuickPresetCompetitiveTooltip}"/>
-                                            <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
-                                                    Command="{Binding ApplyQuickPresetStockCommand}"
-                                                    ToolTip="All presets Default · Unpinned"/>
-                                        </WrapPanel>
+                                        <!-- Quick Presets card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                                <WrapPanel>
+                                                    <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,4"
+                                                            Command="{Binding ApplyQuickPresetQualityCommand}"
+                                                            ToolTip="{Binding QuickPresetQualityTooltip}"/>
+                                                    <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,4"
+                                                            Command="{Binding ApplyQuickPresetCompetitiveCommand}"
+                                                            ToolTip="{Binding QuickPresetCompetitiveTooltip}"/>
+                                                    <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,4"
+                                                            Command="{Binding ApplyQuickPresetStockCommand}"
+                                                            ToolTip="All presets Default · Unpinned"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
 
-                                        <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                        <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
-                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
-                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                        <!-- Super Resolution & Ray Reconstruction card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="SUPER RESOLUTION &amp; RAY RECONSTRUCTION" Foreground="{StaticResource NvidiaGreenBrush}" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="12"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
 
-                                        <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                        <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
-                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
-                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                                    <StackPanel Grid.Column="0">
+                                                        <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                        <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
+                                                                  HorizontalAlignment="Stretch" FontSize="12"
+                                                                  Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
 
-                                        <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                        <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
-                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
-                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                  IsEnabled="{Binding GameCanConfigureFg}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                        <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
+                                                                  HorizontalAlignment="Stretch" FontSize="12"
+                                                                  Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                </Grid>
 
-                                        <Grid Margin="0,0,0,14">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Margin="0,0,14,0">
-                                                <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
-                                                          MinWidth="160" FontSize="12"
-                                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                          IsEnabled="{Binding GameCanConfigureFg}">
+                                                <TextBlock Text="DLSS-SR SCALING / DLAA OVERRIDE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"
+                                                           ToolTip="Override the game's internal DLSS render scale — force DLAA (100% native) or a custom resolution scale percentage via NVIDIA DRS."/>
+                                                <ComboBox ItemsSource="{Binding AvailableSrScalingModes}" SelectedItem="{Binding GameSrScalingMode}"
+                                                          HorizontalAlignment="Stretch" FontSize="12"
+                                                          Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                          IsEnabled="{Binding GameCanConfigureSrRr}">
                                                     <ComboBox.ItemTemplate>
                                                         <DataTemplate>
-                                                            <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
+                                                            <TextBlock Text="{Binding Converter={StaticResource DlssSrScalingModeLabelConverter}}" FontSize="12"/>
                                                         </DataTemplate>
                                                     </ComboBox.ItemTemplate>
                                                 </ComboBox>
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1">
-                                                <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding GameFgMultiplier}"
-                                                          MinWidth="106" FontSize="12"
-                                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                          IsEnabled="{Binding GameFgMultiplierEnabled}">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
+                                        </Border>
+
+                                        <!-- Frame Generation card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="FRAME GENERATION" Foreground="{StaticResource NvidiaGreenBrush}" FontSize="9" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="1.3*"/>
+                                                        <ColumnDefinition Width="12"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="12"/>
+                                                        <ColumnDefinition Width="0.75*"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <StackPanel Grid.Column="0">
+                                                        <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                        <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
+                                                                  HorizontalAlignment="Stretch" FontSize="12"
+                                                                  Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                                  IsEnabled="{Binding GameCanConfigureFg}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                        <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
+                                                                  HorizontalAlignment="Stretch" FontSize="12"
+                                                                  Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                                  IsEnabled="{Binding GameCanConfigureFg}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="4">
+                                                        <TextBlock Text="MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                        <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding GameFgMultiplier}"
+                                                                  HorizontalAlignment="Stretch" FontSize="12"
+                                                                  Background="{StaticResource Panel1Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,6"
+                                                                  IsEnabled="{Binding GameFgMultiplierEnabled}">
+                                                            <ComboBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
+                                                                </DataTemplate>
+                                                            </ComboBox.ItemTemplate>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                </Grid>
                                             </StackPanel>
-                                        </Grid>
+                                        </Border>
 
                                         <CheckBox IsChecked="{Binding GameProfilePinned}"
                                                   Content="Keep custom settings during Update All (Pin profile)"
-                                                  FontSize="12" Foreground="{StaticResource Text1Brush}" Margin="0,0,0,16"/>
+                                                  FontSize="12" Foreground="{StaticResource Text1Brush}" Margin="2,0,0,14"/>
 
                                         <WrapPanel>
-                                            <Button Content="✓  Apply to Game" Style="{StaticResource PrimaryButtonStyle}"
+                                            <Button Content="✓  Apply to Game" Style="{StaticResource SolidGreenButtonStyle}"
                                                     Command="{Binding ApplyGameProfileCommand}" Margin="0,0,10,6"
                                                     IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
                                             <Button Content="↺  Reset Game" Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,6"

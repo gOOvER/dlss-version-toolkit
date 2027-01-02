@@ -241,9 +241,43 @@ public partial class App : Application
         showItem.Click += (s, e) => ShowMainWindow();
         contextMenu.Items.Add(showItem);
 
-        var checkNowItem = new System.Windows.Controls.MenuItem { Header = "Check Now" };
-        checkNowItem.Click += (s, e) => _ = _mainViewModel?.ScanCommand.ExecuteAsync(null);
-        contextMenu.Items.Add(checkNowItem);
+        contextMenu.Items.Add(new System.Windows.Controls.Separator());
+
+        var updateAllItem = new System.Windows.Controls.MenuItem { Header = "Update All" };
+        updateAllItem.Click += (s, e) =>
+        {
+            ShowMainWindow();
+            if (_mainViewModel?.OneClickUpdateAllCommand.CanExecute(null) == true)
+                _ = _mainViewModel.OneClickUpdateAllCommand.ExecuteAsync(null);
+        };
+        contextMenu.Items.Add(updateAllItem);
+
+        var rescanItem = new System.Windows.Controls.MenuItem { Header = "Rescan Now" };
+        rescanItem.Click += (s, e) => _ = _mainViewModel?.ScanCommand.ExecuteAsync(null);
+        contextMenu.Items.Add(rescanItem);
+
+        var indicatorItem = new System.Windows.Controls.MenuItem { Header = "Toggle DLSS Indicator" };
+        indicatorItem.Click += (s, e) => _mainViewModel?.ToggleDlssIndicatorCommand.Execute(null);
+        contextMenu.Items.Add(indicatorItem);
+
+        var healthItem = new System.Windows.Controls.MenuItem { Header = "System Health Check" };
+        healthItem.Click += (s, e) =>
+        {
+            ShowMainWindow();
+            if (_mainViewModel?.RunHealthCheckCommand.CanExecute(null) == true)
+                _ = _mainViewModel.RunHealthCheckCommand.ExecuteAsync(null);
+        };
+        contextMenu.Items.Add(healthItem);
+
+        contextMenu.Opened += (s, e) =>
+        {
+            if (_mainViewModel != null)
+            {
+                indicatorItem.Header = _mainViewModel.IsDlssIndicatorEnabled
+                    ? "DLSS Indicator: On (click to turn Off)"
+                    : "DLSS Indicator: Off (click to turn On)";
+            }
+        };
 
         contextMenu.Items.Add(new System.Windows.Controls.Separator());
 

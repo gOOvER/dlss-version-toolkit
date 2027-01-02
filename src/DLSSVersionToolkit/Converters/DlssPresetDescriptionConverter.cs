@@ -64,3 +64,21 @@ public class FrameGenMultiplierLabelConverter : IValueConverter
         throw new NotImplementedException();
     }
 }
+
+/// <summary>
+/// Human-readable DLSS-SR scaling / DLAA override label for Game Profiles.
+/// </summary>
+public class DlssSrScalingModeLabelConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is DlssSrScalingMode mode)
+            return DlssSrScalingDisplay.GetLabel(mode);
+        return value?.ToString() ?? "";
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
+    }
+}

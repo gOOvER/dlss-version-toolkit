@@ -15,24 +15,28 @@ public sealed class PinnedGamePresetSnapshot
     public string FgPreset { get; set; } = "Default";
     public string FgMode { get; set; } = "Disabled";
     public int FgMultiplier { get; set; } = 2;
+    public string SrScalingMode { get; set; } = "Default";
 
     public static PinnedGamePresetSnapshot FromValues(
-        DlssPreset sr, DlssPreset rr, DlssPreset fg, DlssgMode mode, int multiplier) => new()
+        DlssPreset sr, DlssPreset rr, DlssPreset fg, DlssgMode mode, int multiplier,
+        DlssSrScalingMode srScaling = DlssSrScalingMode.Default) => new()
     {
         SrPreset = sr.ToString(),
         RrPreset = rr.ToString(),
         FgPreset = fg.ToString(),
         FgMode = mode.ToString(),
         FgMultiplier = Math.Clamp(multiplier, 2, 6),
+        SrScalingMode = srScaling.ToString(),
     };
 
-    public (DlssPreset Sr, DlssPreset Rr, DlssPreset Fg, DlssgMode Mode, int Multiplier) ToParsedValues()
+    public (DlssPreset Sr, DlssPreset Rr, DlssPreset Fg, DlssgMode Mode, int Multiplier, DlssSrScalingMode SrScaling) ToParsedValues()
     {
         var sr = Enum.TryParse<DlssPreset>(SrPreset, true, out var s) ? s : DlssPreset.Default;
         var rr = Enum.TryParse<DlssPreset>(RrPreset, true, out var r) ? r : DlssPreset.Default;
         var fg = Enum.TryParse<DlssPreset>(FgPreset, true, out var f) ? f : DlssPreset.Default;
         var mode = Enum.TryParse<DlssgMode>(FgMode, true, out var m) ? m : DlssgMode.Disabled;
-        return (sr, rr, fg, mode, Math.Clamp(FgMultiplier, 2, 6));
+        var scaling = Enum.TryParse<DlssSrScalingMode>(SrScalingMode, true, out var sc) ? sc : DlssSrScalingMode.Default;
+        return (sr, rr, fg, mode, Math.Clamp(FgMultiplier, 2, 6), scaling);
     }
 }
 

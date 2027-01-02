@@ -106,7 +106,7 @@ public class InstalledGamesAndMcpTests
         {
             var store = new PinnedGameProfilesStore(temp.FullName);
             var snap = PinnedGamePresetSnapshot.FromValues(
-                DlssPreset.M, DlssPreset.F, DlssPreset.B, DlssgMode.Dynamic, 4);
+                DlssPreset.M, DlssPreset.F, DlssPreset.B, DlssgMode.Dynamic, 4, DlssSrScalingMode.ForceDlaa);
 
             Assert.True(store.SetPinned("Squadron 42 - Star Citizen", true, snap));
             Assert.True(store.TryGetProfileSnapshot("Squadron 42 - Star Citizen", out var loaded));
@@ -118,6 +118,7 @@ public class InstalledGamesAndMcpTests
             Assert.Equal(DlssPreset.B, parsed.Fg);
             Assert.Equal(DlssgMode.Dynamic, parsed.Mode);
             Assert.Equal(4, parsed.Multiplier);
+            Assert.Equal(DlssSrScalingMode.ForceDlaa, parsed.SrScaling);
 
             Assert.True(store.SetPinned("Squadron 42 - Star Citizen", false));
             Assert.False(store.TryGetProfileSnapshot("Squadron 42 - Star Citizen", out _));
@@ -126,6 +127,36 @@ public class InstalledGamesAndMcpTests
         {
             temp.Delete(true);
         }
+    }
+
+    [Fact]
+    public async Task DiagnosticsService_RunsAndAnonymizesPaths()
+    {
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrEmpty(userProfile))
+        {
+            var anonymized = DiagnosticsService.AnonymizePath(Path.Combine(userProfile, "Games", "Test"));
+            Assert.StartsWith("%USERPROFILE%", anonymized, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(userProfile, anonymized, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains(DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE, DrsBaselineStore.ManagedSettingIds);
+        Assert.Contains(DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO, DrsBaselineStore.ManagedSettingIds);
+        Assert.Contains("DLAA", DlssSrScalingDisplay.GetLabel(DlssSrScalingMode.ForceDlaa));
+
+        var tempAppData = Path.Combine(Path.GetTempPath(), "dlss_diag_test_" + Guid.NewGuid().ToString("N"));
+        var svc = new DiagnosticsService(
+            new FakeSettingsService(),
+            new FakePresetService(),
+            new FakeGpuService(),
+            new FakeWhitelistService(),
+            new FakeIndicatorService(),
+            new PinnedGameProfilesStore(tempAppData));
+
+        var report = await svc.RunAsync("0.84");
+        Assert.NotEmpty(report.Checks);
+        Assert.Contains("DLSS Version Toolkit Diagnostics (v0.84)", report.AnonymizedMarkdown);
+        Assert.Contains("RTX 5090", report.AnonymizedMarkdown);
     }
 
     [Fact]

@@ -135,7 +135,7 @@ internal static class CliRunner
 
         foreach (var (name, snap) in snapshots)
         {
-            var (sr, rr, fg, mode, mult) = snap.ToParsedValues();
+            var (sr, rr, fg, mode, mult, srScaling) = snap.ToParsedValues();
             var opts = new PresetApplyOptions
             {
                 EnableSuperResolution = gpu.SupportsSuperResolution,
@@ -145,6 +145,7 @@ internal static class CliRunner
                 FrameGenerationPreset = fg,
                 FrameGenerationMode = mode,
                 FrameGenerationMultiplier = Math.Clamp(mult, 2, Math.Max(2, gpu.MaxFrameGenMultiplier)),
+                SrScalingMode = srScaling,
                 ApplyToAllGameProfiles = false
             };
 

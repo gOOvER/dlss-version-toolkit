@@ -86,6 +86,9 @@ public sealed record PresetApplyOptions
     /// actually changes in-game behavior for games that have their own DRS profile.
     /// </summary>
     public bool ApplyToAllGameProfiles { get; init; } = true;
+
+    /// <summary>Optional per-game DLSS-SR scaling / DLAA override (Default = no override).</summary>
+    public DlssSrScalingMode SrScalingMode { get; init; } = DlssSrScalingMode.Default;
 }
 
 /// <summary>Live DLSS DRS settings read from a single NVIDIA game profile.</summary>
@@ -98,7 +101,8 @@ public sealed record GameProfileSettings(
     DlssgMode FgMode,
     int FgMultiplier,
     string? ErrorMessage = null,
-    IReadOnlyList<string>? Applications = null);
+    IReadOnlyList<string>? Applications = null,
+    DlssSrScalingMode SrScalingMode = DlssSrScalingMode.Default);
 
 /// <summary>
 /// Reads and writes DLSS render preset overrides via the NVIDIA DRS (Driver Registry Settings) API.
@@ -647,6 +651,24 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 else if (mode == DlssgMode.Dynamic && ReadEffectiveUint(profile, DlssPresetSettingIds.DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX) is uint dynCount)
                     multiplier = Math.Clamp((int)dynCount + 1, 2, 6);
 
+                var srScaling = DlssSrScalingMode.Default;
+                if (ReadEffectiveUint(profile, DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE) == 1)
+                {
+                    srScaling = DlssSrScalingMode.ForceDlaa;
+                }
+                else if (ReadEffectiveUint(profile, DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO) is uint ratio && ratio >= 33 && ratio <= 100)
+                {
+                    srScaling = ratio switch
+                    {
+                        >= 95 => DlssSrScalingMode.ForceDlaa,
+                        >= 81 => DlssSrScalingMode.Custom85,
+                        >= 72 => DlssSrScalingMode.Custom77,
+                        >= 63 => DlssSrScalingMode.Custom67,
+                        >= 54 => DlssSrScalingMode.Custom58,
+                        _ => DlssSrScalingMode.Custom50
+                    };
+                }
+
                 List<string>? apps = null;
                 try
                 {
@@ -659,7 +681,7 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 }
                 catch (NVIDIAApiException) { }
 
-                return new GameProfileSettings(profileName, true, sr, rr, fg, mode, multiplier, null, apps);
+                return new GameProfileSettings(profileName, true, sr, rr, fg, mode, multiplier, null, apps, srScaling);
             }
             catch (DllNotFoundException)
             {
@@ -703,6 +725,25 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 // Allow setting FG mode (e.g. Off for low-latency shooters) even when FG preset is Default.
                 if (options.FrameGenerationPreset == DlssPreset.Default && options.FrameGenerationMode != DlssgMode.Disabled)
                     ApplyDlssgMode(profile, options);
+
+                // Per-game DLSS-SR scaling / DLAA override
+                if (options.SrScalingMode == DlssSrScalingMode.ForceDlaa)
+                {
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_ENABLE, DlssPresetSettingIds.OVERRIDE_ON);
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE, 1u);
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO, 0u);
+                }
+                else if (options.SrScalingMode != DlssSrScalingMode.Default)
+                {
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_ENABLE, DlssPresetSettingIds.OVERRIDE_ON);
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE, 0u);
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO, (uint)options.SrScalingMode);
+                }
+                else
+                {
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_DLAA_MODE, 0u);
+                    profile.SetSetting(DlssPresetSettingIds.SR_OVERRIDE_SCALING_RATIO, 0u);
+                }
 
                 session.Save();
                 sw.Stop();

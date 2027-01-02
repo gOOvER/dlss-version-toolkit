@@ -21,6 +21,7 @@ public partial class MainViewModel
         DlssPreset FgPreset,
         DlssgMode FgMode,
         int FgMultiplier,
+        DlssSrScalingMode SrScalingMode,
         bool IsPinned);
 
     private Dictionary<string, List<string>> _profileExecutables = new(StringComparer.OrdinalIgnoreCase);
@@ -102,7 +103,7 @@ public partial class MainViewModel
             var restoredPins = 0;
             foreach (var (name, snap) in snapshots)
             {
-                var (sr, rr, fg, mode, mult) = snap.ToParsedValues();
+                var (sr, rr, fg, mode, mult, srScaling) = snap.ToParsedValues();
                 var opts = new PresetApplyOptions
                 {
                     EnableSuperResolution = DetectedGpu.SupportsSuperResolution,
@@ -112,6 +113,7 @@ public partial class MainViewModel
                     FrameGenerationPreset = fg,
                     FrameGenerationMode = mode,
                     FrameGenerationMultiplier = Math.Clamp(mult, 2, Math.Max(2, DetectedGpu.MaxFrameGenMultiplier)),
+                    SrScalingMode = srScaling,
                     ApplyToAllGameProfiles = false,
                 };
                 var res = await _presetOverrideService.ApplyProfileSettingsAsync(name, sr, opts);
@@ -145,6 +147,69 @@ public partial class MainViewModel
     private async Task DismissDriverUpdateBannerAsync()
     {
         await AcknowledgeDriverVersionAsync();
+    }
+
+    [RelayCommand]
+    private async Task RunHealthCheckAsync()
+    {
+        DownloadStatus = "Running system health check...";
+        try
+        {
+            var diagnostics = new DiagnosticsService(
+                _settingsService,
+                _presetOverrideService,
+                _gpuCapabilityService,
+                _whitelistService,
+                _dlssIndicatorService,
+                _pinnedProfiles);
+
+            var version = AppVersionDisplay.TrimStart('v', 'V');
+            var report = await diagnostics.RunAsync(version);
+
+            var lines = new List<string>();
+            foreach (var check in report.Checks)
+            {
+                var icon = check.Severity switch
+                {
+                    DiagnosticSeverity.Ok => "✓",
+                    DiagnosticSeverity.Warning => "⚠",
+                    _ => "✗"
+                };
+                lines.Add($"{icon} {check.Name}: {check.Summary}");
+                if (!string.IsNullOrWhiteSpace(check.Remediation))
+                    lines.Add($"    → {check.Remediation}");
+            }
+
+            var message = string.Join("\n", lines) +
+                          "\n\nCopy the anonymized Markdown diagnostics report to clipboard (for GitHub issues)?";
+            var title = report.HasErrors
+                ? "System Health Check — Issues Found"
+                : report.HasWarnings
+                    ? "System Health Check — Warnings"
+                    : "System Health Check — All Good";
+
+            var iconType = report.HasErrors
+                ? MessageBoxImage.Error
+                : report.HasWarnings
+                    ? MessageBoxImage.Warning
+                    : MessageBoxImage.Information;
+
+            var copy = ThemedMessageBox.Show(message, title, MessageBoxButton.YesNo, iconType);
+            if (copy == MessageBoxResult.Yes)
+            {
+                Clipboard.SetText(report.AnonymizedMarkdown);
+                ShowTransientStatus("Copied anonymized diagnostics report to clipboard.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ThemedMessageBox.Show($"Health check failed: {ex.Message}",
+                "System Health Check", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            DownloadStatus = "";
+        }
     }
 
     private async Task AcknowledgeDriverVersionAsync()
@@ -185,6 +250,11 @@ public partial class MainViewModel
     partial void OnShowInstalledGamesOnlyChanged(bool value) => RefreshManagedGameProfiles();
 
     [ObservableProperty]
+    private bool _showModifiedGamesOnly;
+
+    partial void OnShowModifiedGamesOnlyChanged(bool value) => RefreshManagedGameProfiles();
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PinnedOnlyToggleLabel))]
     private int _pinnedGamesCount;
 
@@ -195,6 +265,19 @@ public partial class MainViewModel
     private int _installedGamesCount;
 
     public string InstalledOnlyToggleLabel => $"Installed only ({InstalledGamesCount})";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModifiedOnlyToggleLabel))]
+    private int _modifiedGamesCount;
+
+    public string ModifiedOnlyToggleLabel => $"Modified only ({ModifiedGamesCount})";
+
+    public IReadOnlyList<DlssSrScalingMode> AvailableSrScalingModes => DlssSrScalingDisplay.AvailableModes;
+
+    [ObservableProperty]
+    private DlssSrScalingMode _gameSrScalingMode = DlssSrScalingMode.Default;
+
+    partial void OnGameSrScalingModeChanged(DlssSrScalingMode value) => RecomputeGameProfileState();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedGameProfile))]
@@ -334,6 +417,7 @@ public partial class MainViewModel
 
         var diffs = new List<string>();
         if (GameSrPreset != SelectedPreset) diffs.Add($"SR {GameSrPreset}");
+        if (GameSrScalingMode != DlssSrScalingMode.Default) diffs.Add(DlssSrScalingDisplay.GetLabel(GameSrScalingMode));
         if (GameRrPreset != SelectedRrPreset) diffs.Add($"RR {GameRrPreset}");
         if (GameFgPreset != SelectedFgPreset) diffs.Add($"FG {GameFgPreset}");
         if (GameFgMode != SelectedFgMode) diffs.Add($"Mode {GameFgMode}");
@@ -354,6 +438,7 @@ public partial class MainViewModel
             _loadedGameProfileSnapshot.FgPreset != GameFgPreset ||
             _loadedGameProfileSnapshot.FgMode != GameFgMode ||
             _loadedGameProfileSnapshot.FgMultiplier != GameFgMultiplier ||
+            _loadedGameProfileSnapshot.SrScalingMode != GameSrScalingMode ||
             _loadedGameProfileSnapshot.IsPinned != GameProfilePinned;
     }
 
@@ -361,16 +446,36 @@ public partial class MainViewModel
     {
         var selectedName = SelectedGameProfile?.Name;
         var pinned = _pinnedProfiles.GetPinnedSet();
+        var snapshots = _pinnedProfiles.GetAllSnapshots();
         var installed = EnsureInstalledGamesSnapshot(refreshInstalled);
 
         var pinnedCount = 0;
         var installedCount = 0;
+        var modifiedCount = 0;
         var installedLookup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var modifiedLookup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var name in _allNamedGameProfiles)
         {
             if (pinned.Contains(name))
                 pinnedCount++;
+
+            if (snapshots.TryGetValue(name, out var snap))
+            {
+                var (sr, rr, fg, mode, mult, scaling) = snap.ToParsedValues();
+                var differs =
+                    sr != SelectedPreset ||
+                    rr != SelectedRrPreset ||
+                    fg != SelectedFgPreset ||
+                    mode != SelectedFgMode ||
+                    scaling != DlssSrScalingMode.Default ||
+                    (mode is DlssgMode.On or DlssgMode.Dynamic && mult != SelectedFgMultiplier);
+                if (differs)
+                {
+                    modifiedCount++;
+                    modifiedLookup.Add(name);
+                }
+            }
 
             _profileExecutables.TryGetValue(name, out var exes);
             if (installed.IsInstalled(name, exes))
@@ -382,6 +487,7 @@ public partial class MainViewModel
 
         PinnedGamesCount = pinnedCount;
         InstalledGamesCount = installedCount;
+        ModifiedGamesCount = modifiedCount;
 
         var query = GameProfileSearchQuery?.Trim();
         IEnumerable<string> matches = _allNamedGameProfiles;
@@ -389,6 +495,8 @@ public partial class MainViewModel
             matches = matches.Where(n => pinned.Contains(n));
         if (ShowInstalledGamesOnly)
             matches = matches.Where(n => installedLookup.Contains(n));
+        if (ShowModifiedGamesOnly)
+            matches = matches.Where(n => modifiedLookup.Contains(n));
         if (!string.IsNullOrEmpty(query))
         {
             matches = matches.Where(n =>
@@ -425,6 +533,7 @@ public partial class MainViewModel
         GameFgPreset = template.FgPreset;
         GameFgMode = template.FgMode;
         GameFgMultiplier = template.FgMultiplier;
+        GameSrScalingMode = DlssSrScalingMode.Default;
         GameProfilePinned = template.PinProfile;
         GameProfileStatus = $"Loaded 'Quality / Path Tracing' ({template.Summary}) — click Apply to Game to write to driver.";
     }
@@ -438,6 +547,7 @@ public partial class MainViewModel
         GameFgPreset = template.FgPreset;
         GameFgMode = template.FgMode;
         GameFgMultiplier = template.FgMultiplier;
+        GameSrScalingMode = DlssSrScalingMode.Default;
         GameProfilePinned = template.PinProfile;
         GameProfileStatus = $"Loaded 'Competitive / Low Latency' ({template.Summary}) — click Apply to Game to write to driver.";
     }
@@ -451,6 +561,7 @@ public partial class MainViewModel
         GameFgPreset = template.FgPreset;
         GameFgMode = template.FgMode;
         GameFgMultiplier = template.FgMultiplier;
+        GameSrScalingMode = DlssSrScalingMode.Default;
         GameProfilePinned = template.PinProfile;
         GameProfileStatus = "Loaded 'NVIDIA Default' template — click Apply to Game (or Reset Game) to restore defaults.";
     }
@@ -478,7 +589,7 @@ public partial class MainViewModel
                 if (live.Found)
                 {
                     data.ProfileSettings[name] = PinnedGamePresetSnapshot.FromValues(
-                        live.SrPreset, live.RrPreset, live.FgPreset, live.FgMode, live.FgMultiplier);
+                        live.SrPreset, live.RrPreset, live.FgPreset, live.FgMode, live.FgMultiplier, live.SrScalingMode);
                 }
             }
 
@@ -540,7 +651,7 @@ public partial class MainViewModel
                 {
                     foreach (var (name, snap) in snapshots)
                     {
-                        var (sr, rr, fg, mode, mult) = snap.ToParsedValues();
+                        var (sr, rr, fg, mode, mult, srScaling) = snap.ToParsedValues();
                         var opts = new PresetApplyOptions
                         {
                             EnableSuperResolution = DetectedGpu.SupportsSuperResolution,
@@ -550,6 +661,7 @@ public partial class MainViewModel
                             FrameGenerationPreset = fg,
                             FrameGenerationMode = mode,
                             FrameGenerationMultiplier = Math.Clamp(mult, 2, Math.Max(2, DetectedGpu.MaxFrameGenMultiplier)),
+                            SrScalingMode = srScaling,
                             ApplyToAllGameProfiles = false,
                         };
                         var res = await _presetOverrideService.ApplyProfileSettingsAsync(name, sr, opts);
@@ -628,9 +740,10 @@ public partial class MainViewModel
             GameFgPreset = settings.FgPreset;
             GameFgMode = settings.FgMode;
             GameFgMultiplier = settings.FgMultiplier;
+            GameSrScalingMode = settings.SrScalingMode;
 
             _loadedGameProfileSnapshot = new GameProfileSnapshot(
-                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameProfilePinned);
+                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameSrScalingMode, GameProfilePinned);
             HasUnsavedGameProfileChanges = false;
 
             GameProfileStatus = GameProfilePinned
@@ -672,6 +785,7 @@ public partial class MainViewModel
                 FrameGenerationPreset = GameFgPreset,
                 FrameGenerationMode = GameFgMode,
                 FrameGenerationMultiplier = GameFgMultiplier,
+                SrScalingMode = GameSrScalingMode,
                 ApplyToAllGameProfiles = false,
             };
 
@@ -685,11 +799,11 @@ public partial class MainViewModel
             }
 
             var snap = GameProfilePinned
-                ? PinnedGamePresetSnapshot.FromValues(GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier)
+                ? PinnedGamePresetSnapshot.FromValues(GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameSrScalingMode)
                 : null;
             _pinnedProfiles.SetPinned(profileName, GameProfilePinned, snap);
             _loadedGameProfileSnapshot = new GameProfileSnapshot(
-                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameProfilePinned);
+                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameSrScalingMode, GameProfilePinned);
             HasUnsavedGameProfileChanges = false;
             RefreshManagedGameProfiles();
             GameProfileStatus = GameProfilePinned

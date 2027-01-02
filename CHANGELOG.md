@@ -8,12 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Per-Game DLSS-SR Scaling / DLAA Override (`DlssSrScalingMode`)**: Added NVIDIA DRS `0x10E41DF4` (Force DLAA 100%) and `0x10E41DF5` (Custom 85%/77%/67%/58%/50% internal render scale) support to Game Profiles, `DrsBaselineStore`, and pinned preset snapshots.
+- **One-Click System Health Check (`DiagnosticsService`)**: Added **Health Check** under **HELP** (and in the System Tray menu) to verify GPU/driver status, NGX writability, locked DLL detection, `nvngx_config.txt` activation, and NVIDIA App whitelist state, with one-click copy of an anonymized Markdown report for GitHub issues.
+- **System Tray Quick-Actions**: Expanded the tray context menu with **Update All**, **Rescan Now**, live **DLSS Indicator On/Off** toggle, and **System Health Check**.
+- **Modified-Only Filter in Game Profiles**: Added a **Modified only (N)** filter toggle alongside **Installed only** and **Pinned only** to list saved game profiles whose settings differ from the global dashboard presets.
 - **Driver-Update Guard**: Tracks the last known NVIDIA driver version (`AppSettings.LastKnownDriverVersion`) and displays an actionable dashboard banner whenever a driver update is detected, with one-click **Restore My Setup** to re-apply the whitelist, unlock unsupported games, and restore all saved pinned game profile presets.
-- **Full Per-Game Preset Backup & Restore (`PinnedGamePresetSnapshot`)**: Pinning a game now stores its exact SR/RR/FG presets, Frame Generation mode, and multiplier; **Export Pins** / **Import Pins** back up and restore complete per-game settings across driver clean installs or new PCs.
+- **Full Per-Game Preset Backup & Restore (`PinnedGamePresetSnapshot`)**: Pinning a game now stores its exact SR/RR/FG presets, SR scaling/DLAA override, Frame Generation mode, and multiplier; **Export Pins** / **Import Pins** back up and restore complete per-game settings across driver clean installs or new PCs.
 - **Read-Only Game Folder DLL Inspection & Expanded Launcher Detection**: Extended `InstalledGamesDetector` to cover **GOG Galaxy**, **Xbox / Game Pass**, and **Battle.net** (in addition to Steam, Epic Games, and NVIDIA App) and added a read-only **GAME FOLDER DLLS** section in Game Profiles showing bundled `nvngx_dlss*.dll` versions via `DllVersionReader`.
 - **Unsaved-Changes Switch Guard & Keyboard Shortcuts**: Prompts to Save / Discard / Cancel when switching away from a game profile with unsaved edits; added `F5` (Rescan), `Ctrl+F` (focus Game Profiles search), and `Ctrl+S` (Apply to Game).
 - **Headless CLI Mode (`CliRunner`)**: Added `--scan [--json]`, `--restore-pins`, and `--help` flags to `DLSSVersionToolkit.exe` for scripting and Windows Task Scheduler automation.
 - **Updated README Screenshots**: Replaced the outdated dashboard screenshot with fresh v0.83 Dashboard (`docs/main-window.png`) and Game Profiles (`docs/game-profiles.png`) screenshots.
+
+### Changed
+- **Modernized Card-Based Dashboard & Game Profiles Layout**: Moved the Dashboard's global preset controls into a structured, rounded **Global Override Presets** card with equal-width 3-column preset pickers and a separated action bar; grouped the Game Profiles editor into clean **Quick Presets**, **Super Resolution & Ray Reconstruction**, and **Frame Generation** sub-cards.
 
 ## [0.83] - 2027-01-02
 
