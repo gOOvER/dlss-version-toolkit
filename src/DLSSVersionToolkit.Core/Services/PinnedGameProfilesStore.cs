@@ -4,16 +4,51 @@ using System.Diagnostics;
 using System.Text.Json;
 using DLSSVersionToolkit.Core.Models;
 
-/// <summary>Persisted set of game profile names pinned against global Update All preset sweeps.</summary>
+/// <summary>
+/// Persisted DLSS preset and Frame Generation values for a pinned game profile so
+/// Export/Import Pins and the Driver-Update Guard can restore full per-game settings.
+/// </summary>
+public sealed class PinnedGamePresetSnapshot
+{
+    public string SrPreset { get; set; } = "Default";
+    public string RrPreset { get; set; } = "Default";
+    public string FgPreset { get; set; } = "Default";
+    public string FgMode { get; set; } = "Disabled";
+    public int FgMultiplier { get; set; } = 2;
+
+    public static PinnedGamePresetSnapshot FromValues(
+        DlssPreset sr, DlssPreset rr, DlssPreset fg, DlssgMode mode, int multiplier) => new()
+    {
+        SrPreset = sr.ToString(),
+        RrPreset = rr.ToString(),
+        FgPreset = fg.ToString(),
+        FgMode = mode.ToString(),
+        FgMultiplier = Math.Clamp(multiplier, 2, 6),
+    };
+
+    public (DlssPreset Sr, DlssPreset Rr, DlssPreset Fg, DlssgMode Mode, int Multiplier) ToParsedValues()
+    {
+        var sr = Enum.TryParse<DlssPreset>(SrPreset, true, out var s) ? s : DlssPreset.Default;
+        var rr = Enum.TryParse<DlssPreset>(RrPreset, true, out var r) ? r : DlssPreset.Default;
+        var fg = Enum.TryParse<DlssPreset>(FgPreset, true, out var f) ? f : DlssPreset.Default;
+        var mode = Enum.TryParse<DlssgMode>(FgMode, true, out var m) ? m : DlssgMode.Disabled;
+        return (sr, rr, fg, mode, Math.Clamp(FgMultiplier, 2, 6));
+    }
+}
+
+/// <summary>Persisted set of game profile names (and optional saved presets) pinned against global Update All sweeps.</summary>
 public sealed class PinnedGameProfiles
 {
     public DateTime UpdatedAt { get; set; }
     public List<string> PinnedProfiles { get; set; } = [];
+    public Dictionary<string, PinnedGamePresetSnapshot> ProfileSettings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>
 /// Tracks per-game profiles that the user customized via the Game Profile Manager so that
 /// global Update All preset sweeps skip them instead of overwriting per-game choices.
+/// Also stores per-game preset snapshots so settings survive driver clean installs and
+/// full JSON export/import across machines.
 /// </summary>
 public sealed class PinnedGameProfilesStore
 {
@@ -44,6 +79,9 @@ public sealed class PinnedGameProfilesStore
                 if (loaded != null)
                 {
                     loaded.PinnedProfiles ??= [];
+                    loaded.ProfileSettings = loaded.ProfileSettings != null
+                        ? new Dictionary<string, PinnedGamePresetSnapshot>(loaded.ProfileSettings, StringComparer.OrdinalIgnoreCase)
+                        : new Dictionary<string, PinnedGamePresetSnapshot>(StringComparer.OrdinalIgnoreCase);
                     return loaded;
                 }
             }
@@ -67,7 +105,7 @@ public sealed class PinnedGameProfilesStore
         return GetPinnedSet().Contains(profileName.Trim());
     }
 
-    public bool SetPinned(string profileName, bool pinned)
+    public bool SetPinned(string profileName, bool pinned, PinnedGamePresetSnapshot? snapshot = null)
     {
         if (string.IsNullOrWhiteSpace(profileName)) return false;
         var normalized = profileName.Trim();
@@ -77,8 +115,17 @@ public sealed class PinnedGameProfilesStore
             var set = new HashSet<string>(
                 data.PinnedProfiles.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()),
                 StringComparer.OrdinalIgnoreCase);
-            if (pinned) set.Add(normalized);
-            else set.Remove(normalized);
+            if (pinned)
+            {
+                set.Add(normalized);
+                if (snapshot != null)
+                    data.ProfileSettings[normalized] = snapshot;
+            }
+            else
+            {
+                set.Remove(normalized);
+                data.ProfileSettings.Remove(normalized);
+            }
 
             data.PinnedProfiles = set.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             data.UpdatedAt = DateTime.UtcNow;
@@ -86,11 +133,30 @@ public sealed class PinnedGameProfilesStore
         }
     }
 
+    public bool TryGetProfileSnapshot(string profileName, out PinnedGamePresetSnapshot? snapshot)
+    {
+        snapshot = null;
+        if (string.IsNullOrWhiteSpace(profileName)) return false;
+        var data = Load();
+        return data.ProfileSettings.TryGetValue(profileName.Trim(), out snapshot);
+    }
+
+    public Dictionary<string, PinnedGamePresetSnapshot> GetAllSnapshots()
+    {
+        var data = Load();
+        return new Dictionary<string, PinnedGamePresetSnapshot>(data.ProfileSettings, StringComparer.OrdinalIgnoreCase);
+    }
+
     public bool ClearAll()
     {
         lock (_lock)
         {
-            return SaveInternal(new PinnedGameProfiles { UpdatedAt = DateTime.UtcNow, PinnedProfiles = [] });
+            return SaveInternal(new PinnedGameProfiles
+            {
+                UpdatedAt = DateTime.UtcNow,
+                PinnedProfiles = [],
+                ProfileSettings = new(StringComparer.OrdinalIgnoreCase)
+            });
         }
     }
 

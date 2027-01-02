@@ -130,6 +130,14 @@ public partial class App : Application
 
     private async System.Threading.Tasks.Task StartupCoreAsync(StartupEventArgs e)
     {
+        // Headless CLI mode (--scan, --restore-pins, --help): run and exit cleanly without GUI.
+        if (CliRunner.IsCliInvocation(e.Args))
+        {
+            var exitCode = await CliRunner.RunAsync(e.Args);
+            Shutdown(exitCode);
+            return;
+        }
+
         // App self-update support: when relaunched by the updater with --wait-for-pid,
         // block (max 10s) until the old process exits so we don't lose the
         // single-instance mutex race to the instance we're replacing.

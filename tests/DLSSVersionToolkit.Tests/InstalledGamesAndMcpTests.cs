@@ -69,6 +69,66 @@ public class InstalledGamesAndMcpTests
     }
 
     [Fact]
+    public void InstalledGamesDetector_ScansXboxGamesAndGameFolderDllsReadOnly()
+    {
+        var temp = Directory.CreateTempSubdirectory("dlss_xbox_scan_");
+        try
+        {
+            var xboxRoot = Path.Combine(temp.FullName, "XboxGames");
+            var gameContent = Path.Combine(xboxRoot, "Starfield", "Content");
+            var binDir = Path.Combine(gameContent, "Binaries");
+            Directory.CreateDirectory(binDir);
+            File.WriteAllText(Path.Combine(binDir, "nvngx_dlss.dll"), "not-a-real-pe");
+
+            var snapshot = new InstalledGamesSnapshot();
+            InstalledGamesDetector.ScanXboxGamesDirectory(xboxRoot, snapshot);
+
+            Assert.True(snapshot.IsInstalled("Starfield"));
+            var dir = snapshot.FindInstallDirectory("Starfield");
+            Assert.Equal(gameContent, dir);
+
+            var dlls = InstalledGamesDetector.ScanGameFolderDlssDlls(dir!);
+            var entry = Assert.Single(dlls);
+            Assert.Equal("nvngx_dlss.dll", entry.FileName);
+            Assert.Equal("Unknown", entry.Version);
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void PinnedGameProfilesStore_PersistsAndClearsPresetSnapshots()
+    {
+        var temp = Directory.CreateTempSubdirectory("dlss_pins_snap_");
+        try
+        {
+            var store = new PinnedGameProfilesStore(temp.FullName);
+            var snap = PinnedGamePresetSnapshot.FromValues(
+                DlssPreset.M, DlssPreset.F, DlssPreset.B, DlssgMode.Dynamic, 4);
+
+            Assert.True(store.SetPinned("Squadron 42 - Star Citizen", true, snap));
+            Assert.True(store.TryGetProfileSnapshot("Squadron 42 - Star Citizen", out var loaded));
+            Assert.NotNull(loaded);
+
+            var parsed = loaded!.ToParsedValues();
+            Assert.Equal(DlssPreset.M, parsed.Sr);
+            Assert.Equal(DlssPreset.F, parsed.Rr);
+            Assert.Equal(DlssPreset.B, parsed.Fg);
+            Assert.Equal(DlssgMode.Dynamic, parsed.Mode);
+            Assert.Equal(4, parsed.Multiplier);
+
+            Assert.True(store.SetPinned("Squadron 42 - Star Citizen", false));
+            Assert.False(store.TryGetProfileSnapshot("Squadron 42 - Star Citizen", out _));
+        }
+        finally
+        {
+            temp.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task McpTools_ReadOnlyByDefault_BlocksWriteOperations()
     {
         var tools = CreateTools(allowWrite: false, out var indicator);

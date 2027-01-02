@@ -152,6 +152,9 @@ public interface IPresetOverrideService
     /// </summary>
     bool IsAvailable { get; }
 
+    /// <summary>Returns the currently installed NVIDIA driver version string (e.g. "591.44"), or null if unavailable.</summary>
+    string? GetCurrentDriverVersion() => null;
+
     /// <summary>Reads the current DLSS preset and Frame Generation settings of a single game profile.</summary>
     Task<GameProfileSettings> GetProfileSettingsAsync(string profileName, CancellationToken ct = default) =>
         Task.FromResult(new GameProfileSettings(profileName, false, DlssPreset.Default, DlssPreset.Default,
@@ -185,6 +188,20 @@ public sealed class PresetOverrideService : IPresetOverrideService
     public void EnsureDrsBaseline(bool trusted) => _baseline.EnsureCreated(trusted);
 
     public bool DrsBaselineTrusted => _baseline.Load().Trusted;
+
+    public string? GetCurrentDriverVersion()
+    {
+        try
+        {
+            EnsureInitialized();
+            var v = GetDriverVersionString();
+            return string.IsNullOrWhiteSpace(v) || string.Equals(v, "unknown", StringComparison.OrdinalIgnoreCase) ? null : v;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     public bool IsAvailable
     {

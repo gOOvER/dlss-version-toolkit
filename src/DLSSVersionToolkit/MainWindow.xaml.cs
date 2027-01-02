@@ -1,4 +1,6 @@
 ﻿using System.Windows;
+using System.Windows.Input;
+using DLSSVersionToolkit.ViewModels;
 
 namespace DLSSVersionToolkit;
 
@@ -9,7 +11,7 @@ public partial class MainWindow : Window
     private const double PreferredWidth = 1320;
     private const double PreferredHeight = 880;
 
-    // Below this the layout stops being usable (sidebar 264 + the 6-column versions grid).
+    // Below this the layout stops being usable (sidebar 236 + the 6-column versions grid).
     // The grid and sidebar both scroll, so a smaller window degrades to scrolling rather than
     // clipping — but we still refuse to open smaller than this unless the screen forces it.
     private const double FloorWidth = 900;
@@ -23,6 +25,43 @@ public partial class MainWindow : Window
         // is moved to a monitor with a different work area or DPI.
         SourceInitialized += (_, _) => FitToWorkArea();
         DpiChanged += (_, _) => FitToWorkArea();
+        PreviewKeyDown += OnMainWindowPreviewKeyDown;
+    }
+
+    private void OnMainWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm)
+            return;
+
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            if (vm.ScanCommand.CanExecute(null))
+            {
+                vm.ScanCommand.Execute(null);
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (vm.IsGameProfilesView)
+            {
+                ProfileManagerSearchBox.Focus();
+                ProfileManagerSearchBox.SelectAll();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && vm.IsGameProfilesView)
+        {
+            if (vm.HasSelectedGameProfile && vm.ApplyGameProfileCommand.CanExecute(null))
+            {
+                vm.ApplyGameProfileCommand.Execute(null);
+                e.Handled = true;
+            }
+        }
     }
 
     /// <summary>

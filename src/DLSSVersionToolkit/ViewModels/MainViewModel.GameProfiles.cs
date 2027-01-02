@@ -27,9 +27,141 @@ public partial class MainViewModel
     private InstalledGamesSnapshot? _installedGamesSnapshot;
     private GameProfileSnapshot? _loadedGameProfileSnapshot;
     private bool _suppressDirtyTracking;
+    private bool _isRevertingGameSelection;
+    private string? _detectedNewDriverVersion;
 
     public ObservableCollection<GameProfileListItem> ManagedGameProfiles { get; } = [];
     public ObservableCollection<string> SelectedGameExecutables { get; } = [];
+    public ObservableCollection<GameFolderDllInfo> SelectedGameFolderDlls { get; } = [];
+
+    // --- Driver-Update Guard ---
+    [ObservableProperty]
+    private bool _isDriverUpdateBannerVisible;
+
+    [ObservableProperty]
+    private string _driverUpdateBannerMessage = "";
+
+    [ObservableProperty]
+    private bool _isRestoringDriverSetup;
+
+    internal async Task CheckDriverUpdateGuardAsync()
+    {
+        try
+        {
+            var currentDriver = await Task.Run(() => _presetOverrideService.GetCurrentDriverVersion());
+            if (string.IsNullOrWhiteSpace(currentDriver))
+                return;
+
+            var settings = await _settingsService.LoadAsync();
+            if (string.IsNullOrWhiteSpace(settings.LastKnownDriverVersion))
+            {
+                settings.LastKnownDriverVersion = currentDriver;
+                await _settingsService.SaveAsync(settings);
+                return;
+            }
+
+            if (!string.Equals(settings.LastKnownDriverVersion, currentDriver, StringComparison.OrdinalIgnoreCase))
+            {
+                _detectedNewDriverVersion = currentDriver;
+                var pinCount = _pinnedProfiles.GetPinnedSet().Count;
+                var pinNote = pinCount > 0 ? $" and {pinCount} pinned game profile(s)" : "";
+                DriverUpdateBannerMessage =
+                    $"NVIDIA driver changed ({settings.LastKnownDriverVersion} → {currentDriver}). " +
+                    $"Driver updates often reset your whitelist{pinNote}.";
+                IsDriverUpdateBannerVisible = true;
+            }
+        }
+        catch
+        {
+            // Never let the guard break startup or scan.
+        }
+    }
+
+    [RelayCommand]
+    private async Task RestoreSetupAfterDriverUpdateAsync()
+    {
+        if (IsRestoringDriverSetup) return;
+        IsRestoringDriverSetup = true;
+        DownloadStatus = "Restoring whitelist and pinned game profiles...";
+        try
+        {
+            var summaryParts = new List<string>();
+
+            var wl = await _whitelistService.ApplyWhitelistAsync();
+            if (wl.Success)
+            {
+                await _whitelistService.RestartNvidiaServicesAsync();
+                summaryParts.Add("whitelist re-applied");
+            }
+
+            var unlock = await _whitelistService.UnlockUnsupportedGamesAsync();
+            if (unlock.Success && unlock.GamesModified > 0)
+                summaryParts.Add($"{unlock.GamesModified} game(s) unlocked");
+
+            var snapshots = _pinnedProfiles.GetAllSnapshots();
+            var restoredPins = 0;
+            foreach (var (name, snap) in snapshots)
+            {
+                var (sr, rr, fg, mode, mult) = snap.ToParsedValues();
+                var opts = new PresetApplyOptions
+                {
+                    EnableSuperResolution = DetectedGpu.SupportsSuperResolution,
+                    EnableRayReconstruction = DetectedGpu.SupportsRayReconstruction,
+                    EnableFrameGeneration = DetectedGpu.SupportsFrameGeneration,
+                    RayReconstructionPreset = rr,
+                    FrameGenerationPreset = fg,
+                    FrameGenerationMode = mode,
+                    FrameGenerationMultiplier = Math.Clamp(mult, 2, Math.Max(2, DetectedGpu.MaxFrameGenMultiplier)),
+                    ApplyToAllGameProfiles = false,
+                };
+                var res = await _presetOverrideService.ApplyProfileSettingsAsync(name, sr, opts);
+                if (res.Success)
+                    restoredPins++;
+            }
+
+            if (snapshots.Count > 0)
+                summaryParts.Add($"{restoredPins}/{snapshots.Count} pinned profile(s) restored");
+
+            await AcknowledgeDriverVersionAsync();
+            var summary = summaryParts.Count > 0
+                ? string.Join(" · ", summaryParts)
+                : "Driver version recorded.";
+            ShowTransientStatus($"Setup restored: {summary}");
+            await ScanAsync();
+        }
+        catch (Exception ex)
+        {
+            ThemedMessageBox.Show($"Could not restore setup: {ex.Message}",
+                "Driver-Update Guard", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsRestoringDriverSetup = false;
+            DownloadStatus = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DismissDriverUpdateBannerAsync()
+    {
+        await AcknowledgeDriverVersionAsync();
+    }
+
+    private async Task AcknowledgeDriverVersionAsync()
+    {
+        IsDriverUpdateBannerVisible = false;
+        if (string.IsNullOrWhiteSpace(_detectedNewDriverVersion))
+            return;
+        try
+        {
+            var settings = await _settingsService.LoadAsync();
+            settings.LastKnownDriverVersion = _detectedNewDriverVersion;
+            await _settingsService.SaveAsync(settings);
+        }
+        catch { }
+    }
+
+    // --- Game Profiles search, filters & editor ---
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGameProfileSearchQuery))]
@@ -75,7 +207,7 @@ public partial class MainViewModel
     {
         null => "",
         { IsInstalled: true } => "Detected on this PC",
-        _ => "Not detected in Steam / Epic / NVIDIA App"
+        _ => "Not detected in local launchers"
     };
 
     [ObservableProperty]
@@ -127,6 +259,7 @@ public partial class MainViewModel
     private string _gameProfileDiffSummary = "";
 
     public bool HasSelectedGameExecutables => SelectedGameExecutables.Count > 0;
+    public bool HasSelectedGameFolderDlls => SelectedGameFolderDlls.Count > 0;
 
     [ObservableProperty]
     private string _gameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
@@ -135,23 +268,62 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(GameFgMultiplierEnabled))]
     private bool _isSavingGameProfile;
 
-    partial void OnSelectedGameProfileChanged(GameProfileListItem? value)
+    partial void OnSelectedGameProfileChanged(GameProfileListItem? oldValue, GameProfileListItem? newValue)
     {
-        if (value == null)
+        if (_isRevertingGameSelection)
+            return;
+
+        if (oldValue != null &&
+            HasUnsavedGameProfileChanges &&
+            !string.Equals(oldValue.Name, newValue?.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            var answer = ThemedMessageBox.Show(
+                $"You have unsaved changes for '{oldValue.Name}'.\n\nSave them to the NVIDIA driver before switching?",
+                "Unsaved Game Profile Changes",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            if (answer == MessageBoxResult.Cancel)
+            {
+                _isRevertingGameSelection = true;
+                SelectedGameProfile = oldValue;
+                _isRevertingGameSelection = false;
+                return;
+            }
+
+            if (answer == MessageBoxResult.Yes)
+            {
+                _ = SaveThenSwitchGameProfileAsync(oldValue, newValue);
+                return;
+            }
+        }
+
+        if (newValue == null)
         {
             _loadedGameProfileSnapshot = null;
             HasUnsavedGameProfileChanges = false;
             SelectedGameExecutables.Clear();
+            SelectedGameFolderDlls.Clear();
             OnPropertyChanged(nameof(HasSelectedGameExecutables));
+            OnPropertyChanged(nameof(HasSelectedGameFolderDlls));
             GameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
             return;
         }
-        _ = LoadSelectedGameProfileAsync(value.Name);
+        _ = LoadSelectedGameProfileAsync(newValue.Name);
     }
 
-    private InstalledGamesSnapshot EnsureInstalledGamesSnapshot()
+    private async Task SaveThenSwitchGameProfileAsync(GameProfileListItem previous, GameProfileListItem? next)
     {
-        return _installedGamesSnapshot ??= InstalledGamesDetector.DetectDefault();
+        await ApplyGameProfileCoreAsync(previous.Name);
+        if (next != null)
+            await LoadSelectedGameProfileAsync(next.Name);
+    }
+
+    private InstalledGamesSnapshot EnsureInstalledGamesSnapshot(bool forceRefresh = false)
+    {
+        if (forceRefresh || _installedGamesSnapshot == null)
+            _installedGamesSnapshot = InstalledGamesDetector.DetectDefault();
+        return _installedGamesSnapshot;
     }
 
     private void RecomputeGameProfileState()
@@ -185,11 +357,11 @@ public partial class MainViewModel
             _loadedGameProfileSnapshot.IsPinned != GameProfilePinned;
     }
 
-    private void RefreshManagedGameProfiles()
+    private void RefreshManagedGameProfiles(bool refreshInstalled = false)
     {
         var selectedName = SelectedGameProfile?.Name;
         var pinned = _pinnedProfiles.GetPinnedSet();
-        var installed = EnsureInstalledGamesSnapshot();
+        var installed = EnsureInstalledGamesSnapshot(refreshInstalled);
 
         var pinnedCount = 0;
         var installedCount = 0;
@@ -234,7 +406,11 @@ public partial class MainViewModel
             var match = ManagedGameProfiles.FirstOrDefault(
                 g => string.Equals(g.Name, selectedName, StringComparison.OrdinalIgnoreCase));
             if (match != null && !Equals(SelectedGameProfile, match))
+            {
+                _isRevertingGameSelection = true;
                 SelectedGameProfile = match;
+                _isRevertingGameSelection = false;
+            }
         }
 
         RecomputeGameProfileState();
@@ -280,11 +456,11 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private void ExportPinnedProfiles()
+    private async Task ExportPinnedProfilesAsync()
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Export Pinned Game Profiles",
+            Title = "Export Pinned Game Profiles (with presets)",
             Filter = "JSON files (*.json)|*.json",
             FileName = "dlss-pinned-games.json",
         };
@@ -293,9 +469,22 @@ public partial class MainViewModel
         try
         {
             var data = _pinnedProfiles.Load();
+            // Backfill live DRS settings for any pinned profile that does not yet have a stored snapshot.
+            foreach (var name in data.PinnedProfiles)
+            {
+                if (data.ProfileSettings.ContainsKey(name))
+                    continue;
+                var live = await _presetOverrideService.GetProfileSettingsAsync(name);
+                if (live.Found)
+                {
+                    data.ProfileSettings[name] = PinnedGamePresetSnapshot.FromValues(
+                        live.SrPreset, live.RrPreset, live.FgPreset, live.FgMode, live.FgMultiplier);
+                }
+            }
+
             var json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(dialog.FileName, json);
-            ShowTransientStatus($"Exported {data.PinnedProfiles.Count} pinned game(s).");
+            ShowTransientStatus($"Exported {data.PinnedProfiles.Count} pinned game(s) with preset values.");
         }
         catch (Exception ex)
         {
@@ -305,7 +494,7 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private void ImportPinnedProfiles()
+    private async Task ImportPinnedProfilesAsync()
     {
         var dialog = new OpenFileDialog
         {
@@ -324,14 +513,56 @@ public partial class MainViewModel
                 return;
             }
 
+            var snapshots = loaded.ProfileSettings != null
+                ? new Dictionary<string, PinnedGamePresetSnapshot>(loaded.ProfileSettings, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, PinnedGamePresetSnapshot>(StringComparer.OrdinalIgnoreCase);
+
             var added = 0;
             foreach (var name in loaded.PinnedProfiles.Where(n => !string.IsNullOrWhiteSpace(n)))
             {
-                if (_pinnedProfiles.SetPinned(name.Trim(), true))
+                var trimmed = name.Trim();
+                snapshots.TryGetValue(trimmed, out var snap);
+                if (_pinnedProfiles.SetPinned(trimmed, true, snap))
                     added++;
             }
+
+            var appliedCount = 0;
+            if (snapshots.Count > 0)
+            {
+                var applyPrompt = ThemedMessageBox.Show(
+                    $"Imported {added} pinned game(s), including saved DLSS presets for {snapshots.Count} profile(s).\n\n" +
+                    "Apply the imported DLSS presets to the NVIDIA driver now?",
+                    "Import Pinned Game Profiles",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (applyPrompt == MessageBoxResult.Yes)
+                {
+                    foreach (var (name, snap) in snapshots)
+                    {
+                        var (sr, rr, fg, mode, mult) = snap.ToParsedValues();
+                        var opts = new PresetApplyOptions
+                        {
+                            EnableSuperResolution = DetectedGpu.SupportsSuperResolution,
+                            EnableRayReconstruction = DetectedGpu.SupportsRayReconstruction,
+                            EnableFrameGeneration = DetectedGpu.SupportsFrameGeneration,
+                            RayReconstructionPreset = rr,
+                            FrameGenerationPreset = fg,
+                            FrameGenerationMode = mode,
+                            FrameGenerationMultiplier = Math.Clamp(mult, 2, Math.Max(2, DetectedGpu.MaxFrameGenMultiplier)),
+                            ApplyToAllGameProfiles = false,
+                        };
+                        var res = await _presetOverrideService.ApplyProfileSettingsAsync(name, sr, opts);
+                        if (res.Success)
+                            appliedCount++;
+                    }
+                }
+            }
+
             RefreshManagedGameProfiles();
-            ShowTransientStatus($"Imported {added} pinned game(s).");
+            ShowTransientStatus(appliedCount > 0
+                ? $"Imported {added} pinned game(s) and applied {appliedCount} profile(s) to the driver."
+                : $"Imported {added} pinned game(s).");
         }
         catch (Exception ex)
         {
@@ -370,6 +601,21 @@ public partial class MainViewModel
             }
             OnPropertyChanged(nameof(HasSelectedGameExecutables));
 
+            // Read-only scan of local game folder DLLs (if the game's install path was detected).
+            SelectedGameFolderDlls.Clear();
+            OnPropertyChanged(nameof(HasSelectedGameFolderDlls));
+            var installDir = EnsureInstalledGamesSnapshot().FindInstallDirectory(profileName, apps);
+            if (!string.IsNullOrEmpty(installDir))
+            {
+                var dlls = await Task.Run(() => InstalledGamesDetector.ScanGameFolderDlssDlls(installDir));
+                if (string.Equals(SelectedGameProfile?.Name, profileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var dll in dlls)
+                        SelectedGameFolderDlls.Add(dll);
+                    OnPropertyChanged(nameof(HasSelectedGameFolderDlls));
+                }
+            }
+
             if (!settings.Found)
             {
                 _loadedGameProfileSnapshot = null;
@@ -407,8 +653,14 @@ public partial class MainViewModel
     private async Task ApplyGameProfileAsync()
     {
         if (SelectedGameProfile is not { } item || IsSavingGameProfile) return;
+        await ApplyGameProfileCoreAsync(item.Name);
+    }
+
+    private async Task ApplyGameProfileCoreAsync(string profileName)
+    {
+        if (IsSavingGameProfile) return;
         IsSavingGameProfile = true;
-        GameProfileStatus = $"Applying settings to '{item.Name}'...";
+        GameProfileStatus = $"Applying settings to '{profileName}'...";
         try
         {
             var options = new PresetApplyOptions
@@ -423,7 +675,7 @@ public partial class MainViewModel
                 ApplyToAllGameProfiles = false,
             };
 
-            var res = await _presetOverrideService.ApplyProfileSettingsAsync(item.Name, GameSrPreset, options);
+            var res = await _presetOverrideService.ApplyProfileSettingsAsync(profileName, GameSrPreset, options);
             if (!res.Success)
             {
                 GameProfileStatus = res.ErrorMessage ?? "Apply failed.";
@@ -432,15 +684,18 @@ public partial class MainViewModel
                 return;
             }
 
-            _pinnedProfiles.SetPinned(item.Name, GameProfilePinned);
+            var snap = GameProfilePinned
+                ? PinnedGamePresetSnapshot.FromValues(GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier)
+                : null;
+            _pinnedProfiles.SetPinned(profileName, GameProfilePinned, snap);
             _loadedGameProfileSnapshot = new GameProfileSnapshot(
                 GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameProfilePinned);
             HasUnsavedGameProfileChanges = false;
             RefreshManagedGameProfiles();
             GameProfileStatus = GameProfilePinned
-                ? $"Applied to '{item.Name}' in {res.ElapsedMs}ms · Pinned (protected from Update All). Restart the game to take effect."
-                : $"Applied to '{item.Name}' in {res.ElapsedMs}ms. Restart the game to take effect.";
-            ShowTransientStatus($"Updated profile '{item.Name}'.");
+                ? $"Applied to '{profileName}' in {res.ElapsedMs}ms · Pinned (protected from Update All). Restart the game to take effect."
+                : $"Applied to '{profileName}' in {res.ElapsedMs}ms. Restart the game to take effect.";
+            ShowTransientStatus($"Updated profile '{profileName}'.");
         }
         finally
         {
@@ -472,6 +727,7 @@ public partial class MainViewModel
 
             _pinnedProfiles.SetPinned(item.Name, false);
             GameProfilePinned = false;
+            HasUnsavedGameProfileChanges = false;
             RefreshManagedGameProfiles();
             await LoadSelectedGameProfileAsync(item.Name);
             GameProfileStatus = $"Reset '{item.Name}' to baseline and unpinned. Restart the game to take effect.";

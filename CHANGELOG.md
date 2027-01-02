@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Driver-Update Guard**: Tracks the last known NVIDIA driver version (`AppSettings.LastKnownDriverVersion`) and displays an actionable dashboard banner whenever a driver update is detected, with one-click **Restore My Setup** to re-apply the whitelist, unlock unsupported games, and restore all saved pinned game profile presets.
+- **Full Per-Game Preset Backup & Restore (`PinnedGamePresetSnapshot`)**: Pinning a game now stores its exact SR/RR/FG presets, Frame Generation mode, and multiplier; **Export Pins** / **Import Pins** back up and restore complete per-game settings across driver clean installs or new PCs.
+- **Read-Only Game Folder DLL Inspection & Expanded Launcher Detection**: Extended `InstalledGamesDetector` to cover **GOG Galaxy**, **Xbox / Game Pass**, and **Battle.net** (in addition to Steam, Epic Games, and NVIDIA App) and added a read-only **GAME FOLDER DLLS** section in Game Profiles showing bundled `nvngx_dlss*.dll` versions via `DllVersionReader`.
+- **Unsaved-Changes Switch Guard & Keyboard Shortcuts**: Prompts to Save / Discard / Cancel when switching away from a game profile with unsaved edits; added `F5` (Rescan), `Ctrl+F` (focus Game Profiles search), and `Ctrl+S` (Apply to Game).
+- **Headless CLI Mode (`CliRunner`)**: Added `--scan [--json]`, `--restore-pins`, and `--help` flags to `DLSSVersionToolkit.exe` for scripting and Windows Task Scheduler automation.
+- **Updated README Screenshots**: Replaced the outdated dashboard screenshot with fresh v0.83 Dashboard (`docs/main-window.png`) and Game Profiles (`docs/game-profiles.png`) screenshots.
+
 ## [0.83] - 2027-01-02
 
 ### Added

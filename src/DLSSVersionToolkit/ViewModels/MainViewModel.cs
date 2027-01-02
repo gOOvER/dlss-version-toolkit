@@ -1269,6 +1269,7 @@ private async Task IndexProfilesAsync()
 		DownloadStatus = "";
 		if (result.Success)
 		{
+			RefreshManagedGameProfiles(refreshInstalled: true);
 			ThemedMessageBox.Show(
 				$"Indexed {result.GameProfilesUpdated} game profile(s) in {result.ElapsedMs / 1000.0:F1}s.\n\n" +
 				"Update All and preset changes will now use the fast path.",
@@ -2560,6 +2561,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
             IsScanning = false;
             RefreshGamesSection();
             _scanGate.Release();
+            _ = CheckDriverUpdateGuardAsync();
         }
     }
 

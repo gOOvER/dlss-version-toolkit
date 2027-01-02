@@ -471,6 +471,34 @@
                         </Border>
                     </Grid>
 
+                    <!-- Driver-Update Guard banner (shown when NVIDIA driver version changed) -->
+                    <Border Margin="28,16,28,0" Padding="16,12" CornerRadius="4"
+                            Background="#241908"
+                            BorderBrush="{StaticResource AmberBrush}" BorderThickness="1"
+                            Visibility="{Binding IsDriverUpdateBannerVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="NVIDIA DRIVER UPDATE DETECTED" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AmberBrush}" Margin="0,0,0,3"/>
+                                <TextBlock Text="{Binding DriverUpdateBannerMessage}" FontSize="12"
+                                           Foreground="{StaticResource Text1Brush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <Button Content="↺  Restore My Setup" Style="{StaticResource SolidGreenButtonStyle}"
+                                        Command="{Binding RestoreSetupAfterDriverUpdateCommand}"
+                                        IsEnabled="{Binding IsRestoringDriverSetup, Converter={StaticResource InverseBoolConverter}}"
+                                        Margin="0,0,8,0"/>
+                                <Button Content="Dismiss" Style="{StaticResource DarkButtonStyle}"
+                                        Command="{Binding DismissDriverUpdateBannerCommand}"
+                                        IsEnabled="{Binding IsRestoringDriverSetup, Converter={StaticResource InverseBoolConverter}}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                     <!-- Quick guide card (first run, or via HELP > Quick Guide) -->
                     <Border Margin="28,18,28,0" Padding="18,14"
                             Background="{StaticResource Panel2Brush}"
@@ -1330,6 +1358,29 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+
+                                                <StackPanel Margin="0,10,0,0"
+                                                            Visibility="{Binding HasSelectedGameFolderDlls, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <TextBlock Text="GAME FOLDER DLLS (READ-ONLY)" FontSize="9" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource Text3Brush}" Margin="0,0,0,4"/>
+                                                    <ItemsControl ItemsSource="{Binding SelectedGameFolderDlls}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid Margin="0,1">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Grid.Column="0" Text="{Binding FileName}" FontFamily="Consolas" FontSize="10"
+                                                                               Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis"
+                                                                               ToolTip="{Binding RelativePath}"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Version}" FontFamily="Consolas" FontSize="10"
+                                                                               Foreground="{StaticResource NvidiaGreenBrush}" Margin="8,0,0,0"/>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>

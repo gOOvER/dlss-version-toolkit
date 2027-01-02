@@ -9,8 +9,13 @@ Check the installed NVIDIA DLSS versions on Windows before you update a DLL or c
 **After Update All, check the run report.** The toolkit skips missing or invalid profiles, and the driver can reject a preset. The report shows which steps ran and which were skipped.
 
 <p align="center">
-  <img src="docs/main-window.png" alt="An earlier version of the DLSS Version Toolkit dashboard" width="900" /><br>
-  <em>Earlier version. The current dashboard has separate preset controls and a DLSSNR column.</em>
+  <img src="docs/main-window.png" alt="DLSS Version Toolkit Dashboard" width="900" /><br>
+  <em>Dashboard: installed NGX / OTA / AnWave versions, GPU capability badge, and global render presets.</em>
+</p>
+
+<p align="center">
+  <img src="docs/game-profiles.png" alt="DLSS Version Toolkit Game Profiles" width="900" /><br>
+  <em>Game Profiles: per-game DLSS preset editor, Installed/Pinned filters, global diff, and linked executables.</em>
 </p>
 
 <p align="center">
@@ -110,7 +115,9 @@ A version is not proof of who signed the file. **Update All** makes changes.
 | **Export** | Save a snapshot of your DLSS setup as CSV or JSON |
 | **Advanced (manual)** | Import Local DLLs without a full run (Update All also offers it in its pre-flight dialog), SDK downloads into the cache without applying them, profile indexing, and under **More tools**: whitelist, unlock, export and NGX backups |
 | **DLSS Indicator** | Top-right toggle for NVIDIA's on-screen DLSS overlay, to check in-game which DLL and preset loaded |
-| **Your Games & Game Profiles** | Lists indexed driver game profiles with title/`.exe` live search, **Installed only** (Steam, Epic Games, NVIDIA App) and **Pinned only** filters. Click any game (or open **Game Profiles** in the sidebar) to inspect linked `.exe`s, compare against global presets, track unsaved changes, apply hardware-aware **Quick Presets**, pin (protect from Update All), export/import pinned profiles, or reset DLSS-SR/RR/FG presets and Frame Generation settings per game |
+| **Your Games & Game Profiles** | Lists indexed driver game profiles with title/`.exe` live search (`Ctrl+F`), **Installed only** (Steam, Epic, GOG, Xbox/Game Pass, Battle.net, NVIDIA App) and **Pinned only** filters. Click any game to inspect linked `.exe`s and read-only bundled game-folder DLLs, compare against global presets, apply hardware-aware **Quick Presets**, pin with full preset snapshots (`Ctrl+S`), export/import full per-game presets, or reset per game |
+| **Driver-Update Guard** | Detects when a new NVIDIA driver has been installed and offers a one-click **Restore My Setup** banner to re-apply the whitelist, unlock unsupported games, and restore all pinned game profile presets |
+| **Headless CLI & Shortcuts** | Run `DLSSVersionToolkit.exe --scan [--json]` or `--restore-pins` from scripts/Task Scheduler; in-app shortcuts: `F5` (Rescan), `Ctrl+F` (Search), `Ctrl+S` (Apply to Game) |
 | **GPU Hardware Detection** | Probes the installed NVIDIA GPU via NvAPI, displays supported DLSS features (SR, RR, 2x FG, 3x–6x / Dynamic MFG), adapts Quick Presets to the GPU tier, and disables or caps unsupported Frame Generation controls automatically |
 | **Local MCP Server (`DLSSVersionToolkit.Mcp`)** | Optional `stdio` Model Context Protocol server over `DLSSVersionToolkit.Core` for AI assistants (read-only by default: `dlss_scan`, `dlss_check_updates`, `dlss_gpu_info`, `dlss_list_games`, `dlss_get_game_profile`; pass `--allow-write` to enable `dlss_set_game_profile`, `dlss_reset_game_profile`, `dlss_toggle_indicator`) |
 

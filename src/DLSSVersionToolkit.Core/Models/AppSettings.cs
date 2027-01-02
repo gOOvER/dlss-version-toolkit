@@ -23,6 +23,13 @@ public class AppSettings
     /// </summary>
     public bool ImportToStaging { get; set; } = true;
 
+    /// <summary>
+    /// Last NVIDIA driver version seen by the toolkit (e.g. "591.44"). Used by the
+    /// Driver-Update Guard to alert the user when a driver update may have reset
+    /// whitelist flags or pinned per-game DRS profiles.
+    /// </summary>
+    public string LastKnownDriverVersion { get; set; } = "";
+
     // --- Persisted preset selections (v0.0.38) ---
     // Stored as strings/ints so a hand-edited or partially-corrupt settings.json degrades to
     // the defaults instead of failing deserialization. Empty string = "not saved yet" — the
