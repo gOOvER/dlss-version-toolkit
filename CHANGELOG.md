@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Modernized Dropdown (`ComboBox`) Design**: Upgraded all dropdowns across Dashboard and Game Profiles with rounded `6px` corners, 34px minimum height, animated rotating chevron icon, green active border when open, soft drop-shadow fade popups, and rounded green-tinted selected item pills.
+- **Dashboard Section Order**: Moved **Installed Versions** directly below the hero version strip, followed by the **Global Override Presets** card for a cleaner top-to-bottom reading flow (status → installed details → actions).
+
 ## [0.84] - 2027-01-02
 
 ### Added

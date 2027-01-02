@@ -655,8 +655,113 @@
                         </Grid>
                     </Border>
 
+                    <!-- Installed Versions (directly below the hero version strip) -->
+                    <Grid Margin="28,18,28,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="INSTALLED VERSIONS" FontSize="12" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource Text2Brush}"/>
+                        <CheckBox Grid.Column="1"
+                                  IsChecked="{Binding ShowOlderOtaCache}"
+                                  Content="{Binding OlderOtaCacheToggleLabel}"
+                                  Visibility="{Binding HasOlderOtaCache, Converter={StaticResource BoolToVisibilityConverter}}"
+                                  FontSize="11" Foreground="{StaticResource Text2Brush}"
+                                  VerticalAlignment="Center" Margin="0"/>
+                    </Grid>
+
+                    <Border Margin="28,0,28,0" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="6">
+                        <DataGrid ItemsSource="{Binding Versions}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                                  GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                                  Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Text1Brush}"
+                                  BorderThickness="0"
+                                  RowBackground="{StaticResource CanvasBrush}" AlternatingRowBackground="{StaticResource Panel1Brush}"
+                                  HorizontalGridLinesBrush="{StaticResource HairlineBrush}"
+                                  VerticalGridLinesBrush="{StaticResource HairlineBrush}"
+                                  RowHeight="32" ColumnHeaderHeight="34">
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Text2Brush}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="FontSize" Value="11"/>
+                                    <Setter Property="Padding" Value="10,5"/>
+                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}"/>
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="10,4"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DataGridCell">
+                                                <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.CellStyle>
+
+                            <DataGrid.Columns>
+                                <!-- v0.76: 140 truncated "NVIDIA OTA cache (pre-release)" to "NVIDIA OTA cache (" -->
+                                <DataGridTextColumn Header="Source" Binding="{Binding DisplaySource}" MinWidth="150" Width="Auto">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="ToolTip" Value="{Binding DisplaySource}"/>
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            <Setter Property="Foreground" Value="{StaticResource NvidiaGreenBrush}"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Padding" Value="10,4"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Build ID" Binding="{Binding BuildID}" Width="120" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <DataGridTextColumn Header="DLSS" Binding="{Binding DLSS}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <DataGridTextColumn Header="Frame Gen" Binding="{Binding FrameGen}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <DataGridTextColumn Header="DLSSD" Binding="{Binding DLSSD}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <!-- DLSS NR (nvngx_dlssnr.dll, DLSS 5 neural rendering). Sits between DLSSD
+                                     and DeepDVC so the columns read in NVIDIA's own component order. Uses the
+                                     shared MonoCellStyle like every sibling column — it carried a private copy
+                                     of that style's four setters until v0.68. -->
+                                <DataGridTextColumn Header="DLSS NR" Binding="{Binding DLSSNR}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <DataGridTextColumn Header="DeepDVC" Binding="{Binding DeepDVC}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <DataGridTextColumn Header="Streamline" Binding="{Binding Streamline}" Width="*" ElementStyle="{StaticResource MonoCellStyle}"/>
+                                <!-- Local-import marker: 🔒 means this row's DLL came from Import Local DLLs,
+                                     not from the download channel. Update All checks these and will keep the
+                                     newer official release if one ever supersedes the import. -->
+                                <DataGridTextColumn Header="Override" Binding="{Binding OverrideMarker}" Width="70">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="FontSize" Value="13"/>
+                                            <Setter Property="ToolTip" Value="{Binding OverrideTooltip}"/>
+                                            <!-- v0.0.58: the 🔒 glyph's meaning was hover-only; bind the
+                                                 accessible name to the same tooltip text. -->
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding OverrideTooltip}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+
                     <!-- Global Override Presets Card (modern, structured 3-column layout + action bar) -->
-                    <Border Margin="28,16,28,0" Padding="20,16" CornerRadius="6"
+                    <Border Margin="28,18,28,0" Padding="20,16" CornerRadius="6"
                             Background="{StaticResource Panel1Brush}"
                             BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
                         <StackPanel>
@@ -813,111 +918,6 @@
                                 </Button>
                             </Grid>
                         </StackPanel>
-                    </Border>
-
-                    <!-- Installed Versions -->
-                    <Grid Margin="28,22,28,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="INSTALLED VERSIONS" FontSize="12" FontWeight="SemiBold"
-                                   VerticalAlignment="Center"
-                                   Foreground="{StaticResource Text2Brush}"/>
-                        <CheckBox Grid.Column="1"
-                                  IsChecked="{Binding ShowOlderOtaCache}"
-                                  Content="{Binding OlderOtaCacheToggleLabel}"
-                                  Visibility="{Binding HasOlderOtaCache, Converter={StaticResource BoolToVisibilityConverter}}"
-                                  FontSize="11" Foreground="{StaticResource Text2Brush}"
-                                  VerticalAlignment="Center" Margin="0"/>
-                    </Grid>
-
-                    <Border Margin="28,0,28,0" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2">
-                        <DataGrid ItemsSource="{Binding Versions}"
-                                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-                                  GridLinesVisibility="Horizontal" HeadersVisibility="Column"
-                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
-                                  Background="{StaticResource CanvasBrush}" Foreground="{StaticResource Text1Brush}"
-                                  BorderThickness="0"
-                                  RowBackground="{StaticResource CanvasBrush}" AlternatingRowBackground="{StaticResource Panel1Brush}"
-                                  HorizontalGridLinesBrush="{StaticResource HairlineBrush}"
-                                  VerticalGridLinesBrush="{StaticResource HairlineBrush}"
-                                  RowHeight="32" ColumnHeaderHeight="34">
-                            <DataGrid.ColumnHeaderStyle>
-                                <Style TargetType="DataGridColumnHeader">
-                                    <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
-                                    <Setter Property="Foreground" Value="{StaticResource Text2Brush}"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                    <Setter Property="FontSize" Value="11"/>
-                                    <Setter Property="Padding" Value="10,5"/>
-                                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}"/>
-                                </Style>
-                            </DataGrid.ColumnHeaderStyle>
-                            <DataGrid.CellStyle>
-                                <Style TargetType="DataGridCell">
-                                    <Setter Property="BorderThickness" Value="0"/>
-                                    <Setter Property="Padding" Value="10,4"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="DataGridCell">
-                                                <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter VerticalAlignment="Center"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </DataGrid.CellStyle>
-
-                            <DataGrid.Columns>
-                                <!-- v0.76: 140 truncated "NVIDIA OTA cache (pre-release)" to "NVIDIA OTA cache (" -->
-                                <DataGridTextColumn Header="Source" Binding="{Binding DisplaySource}" MinWidth="150" Width="Auto">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="ToolTip" Value="{Binding DisplaySource}"/>
-                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                            <Setter Property="Foreground" Value="{StaticResource NvidiaGreenBrush}"/>
-                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="Padding" Value="10,4"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="Build ID" Binding="{Binding BuildID}" Width="120" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <DataGridTextColumn Header="DLSS" Binding="{Binding DLSS}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <DataGridTextColumn Header="Frame Gen" Binding="{Binding FrameGen}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <DataGridTextColumn Header="DLSSD" Binding="{Binding DLSSD}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <!-- DLSS NR (nvngx_dlssnr.dll, DLSS 5 neural rendering). Sits between DLSSD
-                                     and DeepDVC so the columns read in NVIDIA's own component order. Uses the
-                                     shared MonoCellStyle like every sibling column — it carried a private copy
-                                     of that style's four setters until v0.68. -->
-                                <DataGridTextColumn Header="DLSS NR" Binding="{Binding DLSSNR}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <DataGridTextColumn Header="DeepDVC" Binding="{Binding DeepDVC}" Width="110" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <DataGridTextColumn Header="Streamline" Binding="{Binding Streamline}" Width="*" ElementStyle="{StaticResource MonoCellStyle}"/>
-                                <!-- Local-import marker: 🔒 means this row's DLL came from Import Local DLLs,
-                                     not from the download channel. Update All checks these and will keep the
-                                     newer official release if one ever supersedes the import. -->
-                                <DataGridTextColumn Header="Override" Binding="{Binding OverrideMarker}" Width="70">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="HorizontalAlignment" Value="Center"/>
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
-                                            <Setter Property="FontSize" Value="13"/>
-                                            <Setter Property="ToolTip" Value="{Binding OverrideTooltip}"/>
-                                            <!-- v0.0.58: the 🔒 glyph's meaning was hover-only; bind the
-                                                 accessible name to the same tooltip text. -->
-                                            <Setter Property="AutomationProperties.Name" Value="{Binding OverrideTooltip}"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
                     </Border>
 
                     <!-- Games section (v0.0.47): the user's installed-game profiles, disclosed

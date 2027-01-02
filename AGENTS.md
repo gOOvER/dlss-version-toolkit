@@ -1,6 +1,6 @@
 # dlss-version-toolkit Development Guidelines
 
-Hand-maintained. Last updated: 2027-01-02 (v0.84).
+Hand-maintained. Last updated: 2027-01-02 (v0.85).
 
 > Regenerate this file when shipping a release that changes structure, commands, or a standing
 > lesson. There is no generator — the previous header claimed to be machine-derived from feature

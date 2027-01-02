@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>DLSSVersionToolkit.Mcp</AssemblyName>
     <RootNamespace>DLSSVersionToolkit.Mcp</RootNamespace>
-    <Version>0.84</Version>
+    <Version>0.85</Version>
     <Authors>gOOvER</Authors>
     <Description>Local stdio Model Context Protocol (MCP) server for DLSS Version Toolkit.</Description>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
