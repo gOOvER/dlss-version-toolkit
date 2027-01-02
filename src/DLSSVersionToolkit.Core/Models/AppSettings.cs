@@ -17,6 +17,12 @@ public class AppSettings
     /// <summary>Set once the user dismisses the first-run quick guide card.</summary>
     public bool HasSeenQuickGuide { get; set; } = false;
 
+    /// <summary>
+    /// Whether local DLL imports write into the NGX staging model tree (default true, matching
+    /// the reference tool's "Staging NGX Directory" option) instead of the production tree.
+    /// </summary>
+    public bool ImportToStaging { get; set; } = true;
+
     // --- Persisted preset selections (v0.0.38) ---
     // Stored as strings/ints so a hand-edited or partially-corrupt settings.json degrades to
     // the defaults instead of failing deserialization. Empty string = "not saved yet" — the

@@ -58,6 +58,7 @@ public partial class SettingsDialog : Window
         MinimizeToTrayCheckBox.IsChecked = s.MinimizeToTray;
         NotifyOnNewVersionCheckBox.IsChecked = s.NotifyOnNewVersion;
         CheckForAppUpdatesCheckBox.IsChecked = s.CheckForAppUpdates;
+        ImportToStagingCheckBox.IsChecked = s.ImportToStaging;
         IncludePreReleaseCheckBox.IsChecked = s.IncludePreReleaseChannel;
         AllowOtaDownloadsCheckBox.IsChecked = s.AllowOtaPayloadDownloads;
         OtaRedistributionAcceptedCheckBox.IsChecked = s.OtaRedistributionAccepted;
@@ -127,6 +128,7 @@ public partial class SettingsDialog : Window
         _settings.MinimizeToTray = MinimizeToTrayCheckBox.IsChecked ?? false;
         _settings.NotifyOnNewVersion = NotifyOnNewVersionCheckBox.IsChecked ?? true;
         _settings.CheckForAppUpdates = CheckForAppUpdatesCheckBox.IsChecked ?? true;
+        _settings.ImportToStaging = ImportToStagingCheckBox.IsChecked ?? true;
         // v0.73: the two source preferences ship on, so an indeterminate box falls back to the
         // shipped default. The acceptance falls back to false — never granted by omission.
         _settings.IncludePreReleaseChannel = IncludePreReleaseCheckBox.IsChecked ?? true;

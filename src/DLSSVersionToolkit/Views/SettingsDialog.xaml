@@ -124,6 +124,8 @@
                             <CheckBox x:Name="AutoScanCheckBox" Content="Re-scan in the background every 4 hours"/>
                             <CheckBox x:Name="NotifyOnNewVersionCheckBox" Content="Notify me when a new DLSS version is available"/>
                             <CheckBox x:Name="CheckForAppUpdatesCheckBox" Content="Check for toolkit updates on launch"/>
+                            <CheckBox x:Name="ImportToStagingCheckBox" Content="Import local DLLs to NGX Staging tree"
+                                      ToolTip="Staging is what the reference tool writes to (its &quot;Staging NGX Directory&quot; option). Uncheck to write to the production models tree instead."/>
                         </StackPanel>
                     </Border>
 

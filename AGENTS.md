@@ -1,6 +1,6 @@
 # dlss-version-toolkit Development Guidelines
 
-Hand-maintained. Last updated: 2027-01-01 (v0.83).
+Hand-maintained. Last updated: 2027-01-02 (v0.83).
 
 > Regenerate this file when shipping a release that changes structure, commands, or a standing
 > lesson. There is no generator — the previous header claimed to be machine-derived from feature
@@ -18,7 +18,7 @@ Hardcodet.NotifyIcon.Wpf, NvAPIWrapper.Net (DRS), SharpCompress.
 
 ```text
 src/
-├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 37 services
+├── DLSSVersionToolkit.Core/            # Core logic library (no WPF), all 38 services
 │   ├── Models/                         # AppSettings, DlssPreset, OverrideManifest,
 │   │                                   #   UpdateRunReport, ScanResult, ...
 │   └── Services/
@@ -40,10 +40,11 @@ src/
 │   ├── Converters/
 │   ├── MainWindow.xaml                  # sidebar-dashboard UI
 │   └── App.xaml                         # theme, styles, startup
-└── DLSSVersionToolkit.sln               # 4 projects: Core, app, Tests, Wpf.Tests
+├── DLSSVersionToolkit.Mcp/             # Optional local stdio MCP server over Core (read-only by default)
+└── DLSSVersionToolkit.sln              # 5 projects: Core, app, Mcp, Tests, Wpf.Tests
 
 tests/
-├── DLSSVersionToolkit.Tests/            # xUnit, 37 files
+├── DLSSVersionToolkit.Tests/           # xUnit, 38 files
 └── DLSSVersionToolkit.Wpf.Tests/        # xUnit (net10.0-windows), ViewModel & Converter tests
 ```
 

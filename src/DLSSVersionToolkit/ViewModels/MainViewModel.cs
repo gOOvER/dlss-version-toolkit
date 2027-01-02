@@ -383,6 +383,7 @@ catch (Exception ex) { Debug.WriteLine($"Override baseline capture failed (non-f
         try
         {
             var settings = await _settingsService.LoadAsync();
+            ImportToStaging = settings.ImportToStaging;
 
             // Restore the persisted preset selections (v0.0.38). These are scalar properties,
             // so setting them from this background task is safe (WPF marshals scalar INPC).
@@ -2732,6 +2733,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
         {
             // v0.76: apply immediately. "Settings saved. Re-scan to apply changes." left the grid
             // describing the old paths until the user noticed and clicked Rescan.
+            ImportToStaging = _settingsService.GetCached().ImportToStaging;
             StatusMessage = "Settings saved.";
             await ScanAsync();
         }
@@ -2856,6 +2858,7 @@ private async Task<WhitelistOutcome> ApplyWhitelistInternalAsync(bool restartSer
             .Where(n => !ProfileIndexStore.IsUnnamedProfileName(n))
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        _profileExecutables = index.ProfileExecutables ?? new(StringComparer.OrdinalIgnoreCase);
         var unnamedCount = index.GameProfileNames.Count - _allNamedGameProfiles.Count;
 
         ApplyGameFilter();

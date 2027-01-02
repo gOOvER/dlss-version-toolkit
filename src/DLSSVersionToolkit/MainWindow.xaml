@@ -137,6 +137,10 @@
                     </TextBlock>
                     <Button Content="Toggle Indicator" Style="{StaticResource DarkButtonStyle}" Padding="10,4" FontSize="11"
                             Command="{Binding ToggleDlssIndicatorCommand}"/>
+                    <Button Content="⟳ Rescan" Style="{StaticResource DarkButtonStyle}" Padding="10,4" FontSize="11" Margin="8,0,0,0"
+                            Command="{Binding ScanCommand}"
+                            IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                            ToolTip="Re-scan NGX, AnWave, Streamline, whitelist and remote version feeds."/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -144,7 +148,7 @@
         <!-- ===== BODY: SIDEBAR + MAIN ===== -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="264"/>
+                <ColumnDefinition Width="236"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -152,9 +156,24 @@
             <Border Grid.Column="0" Background="{StaticResource Panel1Brush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,1,0">
                 <DockPanel>
                     <!-- status card pinned to bottom -->
-                    <Border DockPanel.Dock="Bottom" Margin="14,10" Padding="10"
+                    <Border DockPanel.Dock="Bottom" Margin="10,8,10,10" Padding="10,8" CornerRadius="4"
                             Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
                         <StackPanel>
+                            <Grid Margin="0,0,0,7">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="SYSTEM STATUS" FontSize="9" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Command="{Binding ScanCommand}"
+                                        IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                                        Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="4,1"
+                                        ToolTip="Rescan now" AutomationProperties.Name="Rescan system status">
+                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                               FontSize="11" Foreground="{StaticResource Text2Brush}"/>
+                                </Button>
+                            </Grid>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                 <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center">
                                     <Ellipse.Style>
@@ -185,7 +204,7 @@
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center">
+                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                     <Run Text="AnWave: "/><Run Text="{Binding AnWaveDllVersion, Mode=OneWay, TargetNullValue='not set', FallbackValue='not set'}"/>
                                 </TextBlock>
                             </StackPanel>
@@ -206,7 +225,7 @@
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center"
+                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            ToolTip="What the NVIDIA driver will load, read from nvngx_config.txt. Use 'Reset all overrides' to switch it off.">
                                     <Run Text="Override: "/><Run Text="{Binding OverrideStatus, Mode=OneWay}"/>
                                 </TextBlock>
@@ -225,7 +244,7 @@
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center">
+                                <TextBlock Foreground="{StaticResource Text2Brush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                     <Run Text="Whitelist: "/><Run Text="{Binding WhitelistStatus, Mode=OneWay}"/>
                                 </TextBlock>
                             </StackPanel>
@@ -235,9 +254,9 @@
                     <!-- nav items — scrollable so the HELP group stays reachable even when the
                          window is short (the status card stays pinned to the bottom) -->
                     <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <TextBlock Text="OVERVIEW" Style="{StaticResource NavGroupLabel}"/>
-                        <Button Command="{Binding ShowDashboardCommand}" Content="▦   Dashboard">
+                    <StackPanel Margin="0,4,0,8">
+                        <TextBlock Text="NAVIGATION" Style="{StaticResource NavGroupLabel}" Margin="16,10,16,5"/>
+                        <Button Command="{Binding ShowDashboardCommand}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                                     <Style.Triggers>
@@ -247,8 +266,12 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE80F;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
-                        <Button Command="{Binding ShowGameProfilesCommand}" Content="🎮   Game Profiles"
+                        <Button Command="{Binding ShowGameProfilesCommand}"
                                 ToolTip="Inspect, customize and pin DLSS presets per game profile.">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
@@ -259,93 +282,165 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="&#xE7FC;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Grid.Column="1" Text="Game Profiles" VerticalAlignment="Center"/>
+                                <Border Grid.Column="2" Padding="6,1" CornerRadius="8" VerticalAlignment="Center"
+                                        Background="{StaticResource Panel3Brush}"
+                                        BorderBrush="{StaticResource NvidiaGreenBrush}" BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PinnedGamesCount}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding PinnedGamesCount}" FontSize="10" FontWeight="SemiBold"
+                                               Foreground="{StaticResource NvidiaGreenBrush}"/>
+                                </Border>
+                            </Grid>
                         </Button>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ScanCommand}"
-                                IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}" Content="⟲   Rescan"/>
 
-                        <TextBlock Text="CONFIGURE" Style="{StaticResource NavGroupLabel}"/>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding OpenSettingsCommand}" Content="⚙   Settings"/>
-                        <Button Command="{Binding SetupAnWaveCommand}"
-                                IsEnabled="{Binding IsSettingUpAnWave, Converter={StaticResource InverseBoolConverter}}" Content="⬡   Setup AnWave">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
-                                    <!-- Dim + annotate when Update All / a prior run already installed AnWave -->
-                                    <Setter Property="ToolTip" Value="Install AnWave (downloads nvidiaDlssGlom + latest DLSS DLLs)."/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsAnWaveInstalled}" Value="True">
-                                            <!-- v0.0.58: full opacity + (installed) suffix instead of dimming. -->
-                                            <Setter Property="Opacity" Value="1"/>
-                                            <Setter Property="ToolTip" Value="AnWave is already installed — Update All keeps it in sync. Click only to reinstall."/>
-                                            <Setter Property="Content" Value="⬡   Setup AnWave (installed)"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-
-                        <TextBlock Text="ADVANCED" Style="{StaticResource NavGroupLabel}"/>
-
-                        <!-- Import Local DLLs needs a folder you pick. Update All offers the same import in its
-                             pre-flight dialog; this button imports without a full run. Amber, not the nav grey, so it does not read
-                             as "another step Update All already ran". -->
+                        <TextBlock Text="TOOLS" Style="{StaticResource NavGroupLabel}" Margin="16,14,16,5"/>
                         <Button Command="{Binding ImportLocalDllsCommand}"
-                                Content="📥   Import Local DLLs"
-                                ToolTip="Apply nvngx_*.dll files you already have on disk — for builds with no official NVIDIA release, such as the DLSS 4.5 Ray Reconstruction nvngx_dlssd.dll. Each DLL's version is read from the file itself and written into the NGX model tree the driver loads. Existing files are backed up first. Uses a community-derived layout NVIDIA does not document.">
+                                ToolTip="Apply nvngx_*.dll files you already have on disk — for builds with no official NVIDIA release, such as the DLSS 4.5 Ray Reconstruction nvngx_dlssd.dll. Target tree (Staging vs Production) can be configured in Settings.">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                                     <Setter Property="Foreground" Value="{StaticResource AmberBrush}"/>
                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                 </Style>
                             </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE896;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Import Local DLLs" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Button>
-                        <CheckBox Content="Import to Staging tree"
-                                  IsChecked="{Binding ImportToStaging}"
-                                  Margin="14,4,0,6" Foreground="#A0A0A0" FontSize="11"
-                                  ToolTip="Staging is what the reference tool writes to (its &quot;Staging NGX Directory&quot; option). Uncheck to write the production models tree instead."/>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding DownloadLatestCommand}" Content="⤓   Download DLSS SDK"
-                                ToolTip="Fetch the latest DLSS SDK into the local cache without applying it. Update All downloads this for you."/>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding DownloadStreamlineCommand}" Content="⤓   Download Streamline"
-                                ToolTip="Fetch the latest Streamline SDK into the local cache without applying it. Update All downloads this for you."/>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding IndexProfilesCommand}"
-                                IsEnabled="{Binding IsIndexingProfiles, Converter={StaticResource InverseBoolConverter}}"
-                                Content="⚡   Index Game Profiles"
-                                ToolTip="Scan the NVIDIA driver profile database once and remember which profiles belong to installed games. Makes 'Update All' significantly faster. Auto-refreshes when the driver changes."/>
+                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding OpenBackupsCommand}"
+                                ToolTip="Inspect or restore NGX Release DLL backups.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE81C;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="NGX Backups" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ExportCommand}"
+                                ToolTip="Export a JSON or CSV snapshot of your current DLSS setup.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xEDE1;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Export Report" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding OpenSettingsCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE713;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
 
-                        <!-- Everything Update All already runs, plus read-only tools. Collapsed by
-                             default: these were 8 flat buttons that read as required steps. -->
-                        <Expander Margin="6,10,6,0" IsExpanded="False"
+                        <!-- Everything Update All already runs, grouped cleanly in one collapsible section. -->
+                        <Expander Margin="12,12,8,0" IsExpanded="False"
                                   Background="Transparent" BorderThickness="0"
                                   Foreground="{StaticResource Text3Brush}"
-                                  Header="More tools"
-                                  ToolTip="Manual steps Update All already runs for you, plus reports and backups.">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Command="{Binding ApplyWhitelistCommand}" Content="✓   Apply Whitelist">
+                                  ToolTip="Manual steps Update All already runs for you.">
+                            <Expander.Header>
+                                <TextBlock Text="MANUAL TOOLS" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Text3Brush}"/>
+                            </Expander.Header>
+                            <StackPanel Margin="-12,4,-8,0">
+                                <Button Command="{Binding SetupAnWaveCommand}"
+                                        IsEnabled="{Binding IsSettingUpAnWave, Converter={StaticResource InverseBoolConverter}}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                            <Setter Property="ToolTip" Value="Install AnWave (downloads nvidiaDlssGlom + latest DLSS DLLs)."/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAnWaveInstalled}" Value="True">
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                    <Setter Property="ToolTip" Value="AnWave is already installed — Update All keeps it in sync. Click only to reinstall."/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE90F;" Style="{StaticResource SidebarIconStyle}"/>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Setup AnWave"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAnWaveInstalled}" Value="True">
+                                                            <Setter Property="Text" Value="Setup AnWave (installed)"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource NavButtonStyle}" Command="{Binding DownloadLatestCommand}"
+                                        ToolTip="Fetch the latest DLSS SDK into the local cache without applying it. Update All downloads this for you.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" Style="{StaticResource SidebarIconStyle}"/>
+                                        <TextBlock Text="Download DLSS SDK" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource NavButtonStyle}" Command="{Binding DownloadStreamlineCommand}"
+                                        ToolTip="Fetch the latest Streamline SDK into the local cache without applying it. Update All downloads this for you.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" Style="{StaticResource SidebarIconStyle}"/>
+                                        <TextBlock Text="Download Streamline" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding ApplyWhitelistCommand}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                                             <Setter Property="ToolTip" Value="Remove NVIDIA App's DLSS4 override restrictions and restart NVIDIA services. Update All runs this for you."/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsWhitelistApplied}" Value="True">
-                                                    <!-- v0.0.58: state shown as a ✓ suffix at full opacity,
-                                                         not dimming — 0.55 opacity put the amber label
-                                                         below the contrast floor and hid the reason. -->
                                                     <Setter Property="Opacity" Value="1"/>
                                                     <Setter Property="ToolTip" Value="Whitelist already applied — Update All maintains it. Click only to re-apply."/>
-                                                    <Setter Property="Content" Value="✓   Apply Whitelist (applied)"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE73E;" Style="{StaticResource SidebarIconStyle}"/>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Apply Whitelist"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsWhitelistApplied}" Value="True">
+                                                            <Setter Property="Text" Value="Apply Whitelist (applied)"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource NavButtonStyle}" Command="{Binding UnlockUnsupportedGamesCommand}"
-                                        Content="🔓   Unlock Unsupported Games"
-                                        ToolTip="For games the NVIDIA App shows as &quot;not supported&quot; (e.g. Star Citizen): marks them as override-capable so DLSS override options appear. Backs up ApplicationStorage.json first. Update All runs this for you — click only to re-apply after the NVIDIA App updates its library."/>
-                                <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ExportCommand}" Content="⤴   Export Report"/>
-                                <Button Style="{StaticResource NavButtonStyle}" Command="{Binding OpenBackupsCommand}" Content="🗄   NGX Backups"/>
+                                        ToolTip="For games the NVIDIA App shows as &quot;not supported&quot; (e.g. Star Citizen): marks them as override-capable so DLSS override options appear. Backs up ApplicationStorage.json first. Update All runs this for you — click only to re-apply after the NVIDIA App updates its library.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE785;" Style="{StaticResource SidebarIconStyle}"/>
+                                        <TextBlock Text="Unlock Unsupported" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                         </Expander>
 
-                        <TextBlock Text="HELP" Style="{StaticResource NavGroupLabel}"/>
-                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ShowQuickGuideCommand}" Content="?   Quick Guide"/>
+                        <TextBlock Text="HELP" Style="{StaticResource NavGroupLabel}" Margin="16,14,16,5"/>
+                        <Button Style="{StaticResource NavButtonStyle}" Command="{Binding ShowQuickGuideCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE897;" Style="{StaticResource SidebarIconStyle}"/>
+                                <TextBlock Text="Quick Guide" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -932,12 +1027,12 @@
                                 <TextBox x:Name="ProfileManagerSearchBox"
                                          Text="{Binding GameProfileSearchQuery, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.Name="Search game profiles"
-                                         FontSize="12" Padding="8,6"
+                                         FontSize="12" Padding="8,6,26,6"
                                          Background="{StaticResource Panel2Brush}"
                                          Foreground="{StaticResource Text1Brush}"
                                          CaretBrush="{StaticResource Text1Brush}"
                                          BorderBrush="{StaticResource HairlineStrongBrush}" BorderThickness="1"/>
-                                <TextBlock Text="Filter games…" FontSize="12" Padding="9,7"
+                                <TextBlock Text="Filter by title or .exe…" FontSize="12" Padding="9,7"
                                            Foreground="{StaticResource Text3Brush}"
                                            IsHitTestVisible="False" VerticalAlignment="Center">
                                     <TextBlock.Style>
@@ -951,12 +1046,24 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
+                                <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Margin="0,0,4,0" Padding="5,2" FontSize="11" Cursor="Hand"
+                                        Background="Transparent" BorderThickness="0"
+                                        Foreground="{StaticResource Text3Brush}"
+                                        Command="{Binding ClearGameProfileSearchCommand}"
+                                        Visibility="{Binding HasGameProfileSearchQuery, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="Clear search" AutomationProperties.Name="Clear game search"/>
                             </Grid>
 
-                            <CheckBox Grid.Row="1"
-                                      IsChecked="{Binding ShowPinnedGamesOnly}"
-                                      Content="{Binding PinnedOnlyToggleLabel}"
-                                      FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,0,6"/>
+                            <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+                                <CheckBox IsChecked="{Binding ShowInstalledGamesOnly}"
+                                          Content="{Binding InstalledOnlyToggleLabel}"
+                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,12,2"
+                                          ToolTip="Filter to games detected on this PC (Steam, Epic Games, NVIDIA App)."/>
+                                <CheckBox IsChecked="{Binding ShowPinnedGamesOnly}"
+                                          Content="{Binding PinnedOnlyToggleLabel}"
+                                          FontSize="11" Foreground="{StaticResource Text2Brush}" Margin="0,0,0,2"/>
+                            </WrapPanel>
 
                             <TextBlock Grid.Row="2" Text="{Binding GamesFreshness}" FontSize="10"
                                        Foreground="{StaticResource Text3Brush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
@@ -989,11 +1096,19 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
                                                        Foreground="{StaticResource Text1Brush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                            <Border Grid.Column="1" Margin="6,0,0,0" Padding="6,1" CornerRadius="2"
+                                            <Border Grid.Column="1" Margin="6,0,0,0" Padding="5,1" CornerRadius="2"
+                                                    Background="{StaticResource Panel2Brush}"
+                                                    BorderBrush="{StaticResource HairlineStrongBrush}" BorderThickness="1"
+                                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="LOCAL" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Text2Brush}"/>
+                                            </Border>
+                                            <Border Grid.Column="2" Margin="4,0,0,0" Padding="6,1" CornerRadius="2"
                                                     Background="{StaticResource Panel2Brush}"
                                                     BorderBrush="{StaticResource NvidiaGreenBrush}" BorderThickness="1"
                                                     Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -1007,131 +1122,218 @@
                         </Grid>
                     </Border>
 
-                    <!-- Right: selected game DRS profile editor -->
+                    <!-- Right: selected game DRS profile editor (two-column layout) -->
                     <Border Grid.Column="2" Background="{StaticResource Panel1Brush}"
                             BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="2" Padding="20">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
-                                <TextBlock Text="{Binding SelectedGameProfile.Name, FallbackValue='No game selected'}"
-                                           FontSize="18" FontWeight="Bold" Foreground="{StaticResource NvidiaGreenBrush}"/>
+                                <!-- Title + Unsaved changes badge -->
+                                <WrapPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SelectedGameProfile.Name, FallbackValue='No game selected'}"
+                                               FontSize="18" FontWeight="Bold" Foreground="{StaticResource NvidiaGreenBrush}"
+                                               VerticalAlignment="Center"/>
+                                    <Border Margin="10,2,0,0" Padding="8,2" CornerRadius="2" VerticalAlignment="Center"
+                                            Background="#2A1E0A" BorderBrush="{StaticResource AmberBrush}" BorderThickness="1"
+                                            Visibility="{Binding HasUnsavedGameProfileChanges, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="● UNSAVED CHANGES" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AmberBrush}"/>
+                                    </Border>
+                                </WrapPanel>
                                 <TextBlock Text="{Binding GameProfileStatus}" FontSize="12"
-                                           Foreground="{StaticResource Text2Brush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                                           Foreground="{StaticResource Text2Brush}" Margin="0,4,0,14" TextWrapping="Wrap"/>
 
-                                <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
-                                        BorderThickness="1" CornerRadius="2" Padding="10,6" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding GpuBadgeText}" FontFamily="Consolas" FontSize="11"
-                                                   Foreground="{StaticResource Text2Brush}"/>
-                                        <TextBlock Text="{Binding GpuLimitationNote}" FontSize="11" Foreground="{StaticResource AmberBrush}"
-                                                   Margin="0,3,0,0" TextWrapping="Wrap"
-                                                   Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="300"/>
+                                        <ColumnDefinition Width="18"/>
+                                        <ColumnDefinition Width="250"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Left column: preset & FG controls -->
+                                    <StackPanel Grid.Column="0" IsEnabled="{Binding HasSelectedGameProfile}">
+                                        <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                        <WrapPanel Margin="0,0,0,14">
+                                            <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
+                                                    Command="{Binding ApplyQuickPresetQualityCommand}"
+                                                    ToolTip="{Binding QuickPresetQualityTooltip}"/>
+                                            <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
+                                                    Command="{Binding ApplyQuickPresetCompetitiveCommand}"
+                                                    ToolTip="{Binding QuickPresetCompetitiveTooltip}"/>
+                                            <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
+                                                    Command="{Binding ApplyQuickPresetStockCommand}"
+                                                    ToolTip="All presets Default · Unpinned"/>
+                                        </WrapPanel>
+
+                                        <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
+                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
+                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
+                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
+                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                  IsEnabled="{Binding GameCanConfigureSrRr}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
+                                                  MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,12"
+                                                  Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                  BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                  IsEnabled="{Binding GameCanConfigureFg}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                                <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
+                                                          MinWidth="160" FontSize="12"
+                                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                          IsEnabled="{Binding GameCanConfigureFg}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                                <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding GameFgMultiplier}"
+                                                          MinWidth="106" FontSize="12"
+                                                          Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
+                                                          BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
+                                                          IsEnabled="{Binding GameFgMultiplierEnabled}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <CheckBox IsChecked="{Binding GameProfilePinned}"
+                                                  Content="Keep custom settings during Update All (Pin profile)"
+                                                  FontSize="12" Foreground="{StaticResource Text1Brush}" Margin="0,0,0,16"/>
+
+                                        <WrapPanel>
+                                            <Button Content="✓  Apply to Game" Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding ApplyGameProfileCommand}" Margin="0,0,10,6"
+                                                    IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                            <Button Content="↺  Reset Game" Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,6"
+                                                    Command="{Binding ResetGameProfileCommand}"
+                                                    IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                            <Button Content="⟳  Reload" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
+                                                    Command="{Binding ReloadGameProfileCommand}"
+                                                    IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                        </WrapPanel>
                                     </StackPanel>
-                                </Border>
 
-                                <StackPanel IsEnabled="{Binding HasSelectedGameProfile}">
-                                    <TextBlock Text="QUICK PRESETS" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                    <WrapPanel Margin="0,0,0,16">
-                                        <Button Content="✨  Quality / Path Tracing" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyQuickPresetQualityCommand}"
-                                                ToolTip="{Binding QuickPresetQualityTooltip}"/>
-                                        <Button Content="⚡  Competitive / Low Latency" Style="{StaticResource DarkButtonStyle}" Margin="0,0,8,6"
-                                                Command="{Binding ApplyQuickPresetCompetitiveCommand}"
-                                                ToolTip="{Binding QuickPresetCompetitiveTooltip}"/>
-                                        <Button Content="↺  NVIDIA Default" Style="{StaticResource DarkButtonStyle}" Margin="0,0,0,6"
-                                                Command="{Binding ApplyQuickPresetStockCommand}"
-                                                ToolTip="All presets Default · Unpinned"/>
-                                    </WrapPanel>
+                                    <!-- Right column: context cards (GPU, Global Diff, Linked Executables) -->
+                                    <StackPanel Grid.Column="2">
+                                        <!-- GPU card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="4" Padding="12,10" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="HARDWARE" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Text3Brush}" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding GpuBadgeText}" FontFamily="Consolas" FontSize="11"
+                                                           Foreground="{StaticResource Text1Brush}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding GpuLimitationNote}" FontSize="11" Foreground="{StaticResource AmberBrush}"
+                                                           Margin="0,5,0,0" TextWrapping="Wrap"
+                                                           Visibility="{Binding HasGpuLimitationNote, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            </StackPanel>
+                                        </Border>
 
-                                    <TextBlock Text="DLSS-SR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                    <ComboBox ItemsSource="{Binding AvailablePresets}" SelectedItem="{Binding GameSrPreset}"
-                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
-                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                              IsEnabled="{Binding GameCanConfigureSrRr}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetDescriptionConverter}}" FontSize="12"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
+                                        <!-- Global comparison card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="4" Padding="12,10" Margin="0,0,0,12"
+                                                Visibility="{Binding HasSelectedGameProfile, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <StackPanel>
+                                                <TextBlock Text="VS. GLOBAL PRESETS" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Text3Brush}" Margin="0,0,0,5"/>
+                                                <TextBlock Text="{Binding GlobalPresetsComparisonText}" FontFamily="Consolas" FontSize="11"
+                                                           Foreground="{StaticResource Text2Brush}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding GameProfileDiffSummary}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource NvidiaGreenBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding GameDiffersFromGlobal}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource AmberBrush}"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
 
-                                    <TextBlock Text="DLSS-RR PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                    <ComboBox ItemsSource="{Binding AvailableRrPresets}" SelectedItem="{Binding GameRrPreset}"
-                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
-                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                              IsEnabled="{Binding GameCanConfigureSrRr}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetRrDescriptionConverter}}" FontSize="12"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-
-                                    <TextBlock Text="DLSS-FG PRESET" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                    <ComboBox ItemsSource="{Binding AvailableFgPresets}" SelectedItem="{Binding GameFgPreset}"
-                                              MaxWidth="360" HorizontalAlignment="Left" MinWidth="280" FontSize="12" Margin="0,0,0,14"
-                                              Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                              BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                              IsEnabled="{Binding GameCanConfigureFg}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Converter={StaticResource DlssPresetFgDescriptionConverter}}" FontSize="12"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-
-                                    <Grid Margin="0,0,0,16">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
-                                            <TextBlock Text="DLSS-FG MODE" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                            <ComboBox ItemsSource="{Binding AvailableFgModes}" SelectedItem="{Binding GameFgMode}"
-                                                      MinWidth="160" FontSize="12"
-                                                      Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                      IsEnabled="{Binding GameCanConfigureFg}">
-                                                <ComboBox.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Converter={StaticResource DlssgModeLabelConverter}}" FontSize="12"/>
-                                                    </DataTemplate>
-                                                </ComboBox.ItemTemplate>
-                                            </ComboBox>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock Text="DLSS-FG MULTIPLIER" Foreground="{StaticResource Text3Brush}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                            <ComboBox ItemsSource="{Binding AvailableFgMultipliers}" SelectedItem="{Binding GameFgMultiplier}"
-                                                      MinWidth="106" FontSize="12"
-                                                      Background="{StaticResource Panel2Brush}" Foreground="{StaticResource NvidiaGreenBrush}"
-                                                      BorderBrush="{StaticResource HairlineStrongBrush}" Padding="8,5"
-                                                      IsEnabled="{Binding GameFgMultiplierEnabled}">
-                                                <ComboBox.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Converter={StaticResource FrameGenMultiplierLabelConverter}}" FontSize="12"/>
-                                                    </DataTemplate>
-                                                </ComboBox.ItemTemplate>
-                                            </ComboBox>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <CheckBox IsChecked="{Binding GameProfilePinned}"
-                                              Content="Keep custom settings during Update All (Pin profile)"
-                                              FontSize="12" Foreground="{StaticResource Text1Brush}" Margin="0,0,0,18"/>
-
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="✓  Apply to Game" Style="{StaticResource PrimaryButtonStyle}"
-                                                Command="{Binding ApplyGameProfileCommand}"
-                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
-                                        <Button Content="↺  Reset Game" Style="{StaticResource DangerButtonStyle}" Margin="10,0,0,0"
-                                                Command="{Binding ResetGameProfileCommand}"
-                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
-                                        <Button Content="⟳  Reload" Style="{StaticResource DarkButtonStyle}" Margin="10,0,0,0"
-                                                Command="{Binding ReloadGameProfileCommand}"
-                                                IsEnabled="{Binding IsSavingGameProfile, Converter={StaticResource InverseBoolConverter}}"/>
+                                        <!-- Profile details / executables card -->
+                                        <Border Background="{StaticResource Panel2Brush}" BorderBrush="{StaticResource HairlineBrush}"
+                                                BorderThickness="1" CornerRadius="4" Padding="12,10"
+                                                Visibility="{Binding HasSelectedGameProfile, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <StackPanel>
+                                                <TextBlock Text="PROFILE DETAILS" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Text3Brush}" Margin="0,0,0,5"/>
+                                                <TextBlock Text="{Binding SelectedGameInstalledLabel}" FontSize="11"
+                                                           Foreground="{StaticResource Text2Brush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                                                <TextBlock Text="LINKED EXECUTABLES" FontSize="9" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Text3Brush}" Margin="0,0,0,4"/>
+                                                <ItemsControl ItemsSource="{Binding SelectedGameExecutables}"
+                                                              Visibility="{Binding HasSelectedGameExecutables, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11"
+                                                                       Foreground="{StaticResource Text1Brush}" Margin="0,1"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="No linked executables cached — click Re-index Games to populate."
+                                                           FontSize="10" Foreground="{StaticResource Text3Brush}" TextWrapping="Wrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasSelectedGameExecutables}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
-                                </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </ScrollViewer>
                     </Border>

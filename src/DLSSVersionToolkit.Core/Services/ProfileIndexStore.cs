@@ -23,6 +23,8 @@ public class ProfileIndex
     public string DriverVersion { get; set; } = "";
     public DateTime IndexedAt { get; set; }
     public List<string> GameProfileNames { get; set; } = new();
+    /// <summary>Optional map of profile name to linked executable filenames (e.g. StarCitizen.exe).</summary>
+    public Dictionary<string, List<string>> ProfileExecutables { get; set; } = new();
 }
 
 public static partial class ProfileIndexStore

@@ -13,19 +13,44 @@ using Microsoft.Win32;
 
 public partial class MainViewModel
 {
-    public sealed record GameProfileListItem(string Name, bool IsPinned);
+    public sealed record GameProfileListItem(string Name, bool IsPinned, bool IsInstalled);
+
+    private sealed record GameProfileSnapshot(
+        DlssPreset SrPreset,
+        DlssPreset RrPreset,
+        DlssPreset FgPreset,
+        DlssgMode FgMode,
+        int FgMultiplier,
+        bool IsPinned);
+
+    private Dictionary<string, List<string>> _profileExecutables = new(StringComparer.OrdinalIgnoreCase);
+    private InstalledGamesSnapshot? _installedGamesSnapshot;
+    private GameProfileSnapshot? _loadedGameProfileSnapshot;
+    private bool _suppressDirtyTracking;
 
     public ObservableCollection<GameProfileListItem> ManagedGameProfiles { get; } = [];
+    public ObservableCollection<string> SelectedGameExecutables { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGameProfileSearchQuery))]
     private string _gameProfileSearchQuery = "";
 
+    public bool HasGameProfileSearchQuery => !string.IsNullOrWhiteSpace(GameProfileSearchQuery);
+
     partial void OnGameProfileSearchQueryChanged(string value) => RefreshManagedGameProfiles();
+
+    [RelayCommand]
+    private void ClearGameProfileSearch() => GameProfileSearchQuery = "";
 
     [ObservableProperty]
     private bool _showPinnedGamesOnly;
 
     partial void OnShowPinnedGamesOnlyChanged(bool value) => RefreshManagedGameProfiles();
+
+    [ObservableProperty]
+    private bool _showInstalledGamesOnly;
+
+    partial void OnShowInstalledGamesOnlyChanged(bool value) => RefreshManagedGameProfiles();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PinnedOnlyToggleLabel))]
@@ -34,26 +59,50 @@ public partial class MainViewModel
     public string PinnedOnlyToggleLabel => $"Pinned only ({PinnedGamesCount})";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstalledOnlyToggleLabel))]
+    private int _installedGamesCount;
+
+    public string InstalledOnlyToggleLabel => $"Installed only ({InstalledGamesCount})";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedGameProfile))]
+    [NotifyPropertyChangedFor(nameof(SelectedGameInstalledLabel))]
     private GameProfileListItem? _selectedGameProfile;
 
     public bool HasSelectedGameProfile => SelectedGameProfile != null;
 
+    public string SelectedGameInstalledLabel => SelectedGameProfile switch
+    {
+        null => "",
+        { IsInstalled: true } => "Detected on this PC",
+        _ => "Not detected in Steam / Epic / NVIDIA App"
+    };
+
     [ObservableProperty]
     private DlssPreset _gameSrPreset = DlssPreset.Default;
+
+    partial void OnGameSrPresetChanged(DlssPreset value) => RecomputeGameProfileState();
 
     [ObservableProperty]
     private DlssPreset _gameRrPreset = DlssPreset.Default;
 
+    partial void OnGameRrPresetChanged(DlssPreset value) => RecomputeGameProfileState();
+
     [ObservableProperty]
     private DlssPreset _gameFgPreset = DlssPreset.Default;
+
+    partial void OnGameFgPresetChanged(DlssPreset value) => RecomputeGameProfileState();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GameFgMultiplierEnabled))]
     private DlssgMode _gameFgMode = DlssgMode.Disabled;
 
+    partial void OnGameFgModeChanged(DlssgMode value) => RecomputeGameProfileState();
+
     [ObservableProperty]
     private int _gameFgMultiplier = 2;
+
+    partial void OnGameFgMultiplierChanged(int value) => RecomputeGameProfileState();
 
     public bool GameFgMultiplierEnabled =>
         !IsSavingGameProfile &&
@@ -62,6 +111,22 @@ public partial class MainViewModel
 
     [ObservableProperty]
     private bool _gameProfilePinned = true;
+
+    partial void OnGameProfilePinnedChanged(bool value) => RecomputeGameProfileState();
+
+    [ObservableProperty]
+    private bool _hasUnsavedGameProfileChanges;
+
+    [ObservableProperty]
+    private bool _gameDiffersFromGlobal;
+
+    [ObservableProperty]
+    private string _globalPresetsComparisonText = "";
+
+    [ObservableProperty]
+    private string _gameProfileDiffSummary = "";
+
+    public bool HasSelectedGameExecutables => SelectedGameExecutables.Count > 0;
 
     [ObservableProperty]
     private string _gameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
@@ -74,28 +139,95 @@ public partial class MainViewModel
     {
         if (value == null)
         {
+            _loadedGameProfileSnapshot = null;
+            HasUnsavedGameProfileChanges = false;
+            SelectedGameExecutables.Clear();
+            OnPropertyChanged(nameof(HasSelectedGameExecutables));
             GameProfileStatus = "Select a game on the left to inspect or customize its NVIDIA driver profile.";
             return;
         }
         _ = LoadSelectedGameProfileAsync(value.Name);
     }
 
+    private InstalledGamesSnapshot EnsureInstalledGamesSnapshot()
+    {
+        return _installedGamesSnapshot ??= InstalledGamesDetector.DetectDefault();
+    }
+
+    private void RecomputeGameProfileState()
+    {
+        GlobalPresetsComparisonText =
+            $"SR {SelectedPreset} · RR {SelectedRrPreset} · FG {SelectedFgPreset} · {SelectedFgMode}" +
+            (SelectedFgMode is DlssgMode.On or DlssgMode.Dynamic ? $" ({SelectedFgMultiplier}x)" : "");
+
+        var diffs = new List<string>();
+        if (GameSrPreset != SelectedPreset) diffs.Add($"SR {GameSrPreset}");
+        if (GameRrPreset != SelectedRrPreset) diffs.Add($"RR {GameRrPreset}");
+        if (GameFgPreset != SelectedFgPreset) diffs.Add($"FG {GameFgPreset}");
+        if (GameFgMode != SelectedFgMode) diffs.Add($"Mode {GameFgMode}");
+        else if (GameFgMode is DlssgMode.On or DlssgMode.Dynamic && GameFgMultiplier != SelectedFgMultiplier)
+            diffs.Add($"FG {GameFgMultiplier}x");
+
+        GameDiffersFromGlobal = diffs.Count > 0;
+        GameProfileDiffSummary = diffs.Count == 0
+            ? "Matches global dashboard presets"
+            : $"Differs from global: {string.Join(" · ", diffs)}";
+
+        if (_suppressDirtyTracking || _loadedGameProfileSnapshot == null)
+            return;
+
+        HasUnsavedGameProfileChanges =
+            _loadedGameProfileSnapshot.SrPreset != GameSrPreset ||
+            _loadedGameProfileSnapshot.RrPreset != GameRrPreset ||
+            _loadedGameProfileSnapshot.FgPreset != GameFgPreset ||
+            _loadedGameProfileSnapshot.FgMode != GameFgMode ||
+            _loadedGameProfileSnapshot.FgMultiplier != GameFgMultiplier ||
+            _loadedGameProfileSnapshot.IsPinned != GameProfilePinned;
+    }
+
     private void RefreshManagedGameProfiles()
     {
         var selectedName = SelectedGameProfile?.Name;
         var pinned = _pinnedProfiles.GetPinnedSet();
-        PinnedGamesCount = _allNamedGameProfiles.Count(n => pinned.Contains(n));
+        var installed = EnsureInstalledGamesSnapshot();
+
+        var pinnedCount = 0;
+        var installedCount = 0;
+        var installedLookup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in _allNamedGameProfiles)
+        {
+            if (pinned.Contains(name))
+                pinnedCount++;
+
+            _profileExecutables.TryGetValue(name, out var exes);
+            if (installed.IsInstalled(name, exes))
+            {
+                installedCount++;
+                installedLookup.Add(name);
+            }
+        }
+
+        PinnedGamesCount = pinnedCount;
+        InstalledGamesCount = installedCount;
 
         var query = GameProfileSearchQuery?.Trim();
         IEnumerable<string> matches = _allNamedGameProfiles;
         if (ShowPinnedGamesOnly)
             matches = matches.Where(n => pinned.Contains(n));
+        if (ShowInstalledGamesOnly)
+            matches = matches.Where(n => installedLookup.Contains(n));
         if (!string.IsNullOrEmpty(query))
-            matches = matches.Where(n => n.Contains(query, StringComparison.OrdinalIgnoreCase));
+        {
+            matches = matches.Where(n =>
+                n.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (_profileExecutables.TryGetValue(n, out var exes) &&
+                 exes.Any(e => e.Contains(query, StringComparison.OrdinalIgnoreCase))));
+        }
 
         ManagedGameProfiles.Clear();
         foreach (var name in matches)
-            ManagedGameProfiles.Add(new GameProfileListItem(name, pinned.Contains(name)));
+            ManagedGameProfiles.Add(new GameProfileListItem(name, pinned.Contains(name), installedLookup.Contains(name)));
 
         if (selectedName != null)
         {
@@ -104,6 +236,8 @@ public partial class MainViewModel
             if (match != null && !Equals(SelectedGameProfile, match))
                 SelectedGameProfile = match;
         }
+
+        RecomputeGameProfileState();
     }
 
     [RelayCommand]
@@ -216,6 +350,8 @@ public partial class MainViewModel
     private async Task LoadSelectedGameProfileAsync(string profileName)
     {
         GameProfileStatus = $"Reading '{profileName}' from NVIDIA driver...";
+        _suppressDirtyTracking = true;
+        HasUnsavedGameProfileChanges = false;
         GameProfilePinned = _pinnedProfiles.IsPinned(profileName);
         try
         {
@@ -223,8 +359,20 @@ public partial class MainViewModel
             if (!string.Equals(SelectedGameProfile?.Name, profileName, StringComparison.OrdinalIgnoreCase))
                 return;
 
+            SelectedGameExecutables.Clear();
+            var apps = settings.Applications is { Count: > 0 }
+                ? settings.Applications
+                : (_profileExecutables.TryGetValue(profileName, out var cachedApps) ? cachedApps : null);
+            if (apps != null)
+            {
+                foreach (var exe in apps)
+                    SelectedGameExecutables.Add(exe);
+            }
+            OnPropertyChanged(nameof(HasSelectedGameExecutables));
+
             if (!settings.Found)
             {
+                _loadedGameProfileSnapshot = null;
                 GameProfileStatus = settings.ErrorMessage ?? $"Could not read '{profileName}'.";
                 return;
             }
@@ -234,13 +382,24 @@ public partial class MainViewModel
             GameFgPreset = settings.FgPreset;
             GameFgMode = settings.FgMode;
             GameFgMultiplier = settings.FgMultiplier;
+
+            _loadedGameProfileSnapshot = new GameProfileSnapshot(
+                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameProfilePinned);
+            HasUnsavedGameProfileChanges = false;
+
             GameProfileStatus = GameProfilePinned
                 ? "Loaded from NVIDIA driver · Pinned (protected from Update All)"
                 : "Loaded from NVIDIA driver · Follows global Update All sweeps";
         }
         catch (Exception ex)
         {
+            _loadedGameProfileSnapshot = null;
             GameProfileStatus = $"Failed to read profile: {ex.Message}";
+        }
+        finally
+        {
+            _suppressDirtyTracking = false;
+            RecomputeGameProfileState();
         }
     }
 
@@ -274,6 +433,9 @@ public partial class MainViewModel
             }
 
             _pinnedProfiles.SetPinned(item.Name, GameProfilePinned);
+            _loadedGameProfileSnapshot = new GameProfileSnapshot(
+                GameSrPreset, GameRrPreset, GameFgPreset, GameFgMode, GameFgMultiplier, GameProfilePinned);
+            HasUnsavedGameProfileChanges = false;
             RefreshManagedGameProfiles();
             GameProfileStatus = GameProfilePinned
                 ? $"Applied to '{item.Name}' in {res.ElapsedMs}ms · Pinned (protected from Update All). Restart the game to take effect."

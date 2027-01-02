@@ -97,7 +97,8 @@ public sealed record GameProfileSettings(
     DlssPreset FgPreset,
     DlssgMode FgMode,
     int FgMultiplier,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    IReadOnlyList<string>? Applications = null);
 
 /// <summary>
 /// Reads and writes DLSS render preset overrides via the NVIDIA DRS (Driver Registry Settings) API.
@@ -446,6 +447,7 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 using var session = DriverSettingsSession.CreateAndLoad();
 
                 var names = new List<string>();
+                var executables = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var profile in session.Profiles)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -456,6 +458,22 @@ public sealed class PresetOverrideService : IPresetOverrideService
                         if (profile.NumberOfApplications <= 0)
                             continue;
                         names.Add(profile.Name);
+
+                        try
+                        {
+                            var apps = profile.Applications
+                                .Select(a => Path.GetFileName(a.ApplicationName ?? ""))
+                                .Where(a => !string.IsNullOrWhiteSpace(a))
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .Take(12)
+                                .ToList();
+                            if (apps.Count > 0)
+                                executables[profile.Name] = apps;
+                        }
+                        catch (NVIDIAApiException)
+                        {
+                            // Best-effort executable metadata; never fail indexing over it.
+                        }
                     }
                     catch (NVIDIAApiException pex)
                     {
@@ -467,7 +485,8 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 {
                     DriverVersion = GetDriverVersionString(),
                     IndexedAt = DateTime.UtcNow,
-                    GameProfileNames = names
+                    GameProfileNames = names,
+                    ProfileExecutables = executables
                 });
 
                 total.Stop();
@@ -611,7 +630,19 @@ public sealed class PresetOverrideService : IPresetOverrideService
                 else if (mode == DlssgMode.Dynamic && ReadEffectiveUint(profile, DlssPresetSettingIds.DLSSG_DYNAMIC_MULTI_FRAME_COUNT_MAX) is uint dynCount)
                     multiplier = Math.Clamp((int)dynCount + 1, 2, 6);
 
-                return new GameProfileSettings(profileName, true, sr, rr, fg, mode, multiplier);
+                List<string>? apps = null;
+                try
+                {
+                    apps = profile.Applications
+                        .Select(a => Path.GetFileName(a.ApplicationName ?? ""))
+                        .Where(a => !string.IsNullOrWhiteSpace(a))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Take(16)
+                        .ToList();
+                }
+                catch (NVIDIAApiException) { }
+
+                return new GameProfileSettings(profileName, true, sr, rr, fg, mode, multiplier, null, apps);
             }
             catch (DllNotFoundException)
             {

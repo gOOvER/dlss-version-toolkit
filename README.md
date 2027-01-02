@@ -110,8 +110,9 @@ A version is not proof of who signed the file. **Update All** makes changes.
 | **Export** | Save a snapshot of your DLSS setup as CSV or JSON |
 | **Advanced (manual)** | Import Local DLLs without a full run (Update All also offers it in its pre-flight dialog), SDK downloads into the cache without applying them, profile indexing, and under **More tools**: whitelist, unlock, export and NGX backups |
 | **DLSS Indicator** | Top-right toggle for NVIDIA's on-screen DLSS overlay, to check in-game which DLL and preset loaded |
-| **Your Games & Game Profiles** | Lists indexed driver game profiles with live search and a **Pinned only** filter. Click any game (or open **Game Profiles** in the sidebar) to inspect, customize, apply hardware-aware **Quick Presets**, pin (protect from Update All), export/import pinned profiles, or reset DLSS-SR/RR/FG presets and Frame Generation settings per game |
+| **Your Games & Game Profiles** | Lists indexed driver game profiles with title/`.exe` live search, **Installed only** (Steam, Epic Games, NVIDIA App) and **Pinned only** filters. Click any game (or open **Game Profiles** in the sidebar) to inspect linked `.exe`s, compare against global presets, track unsaved changes, apply hardware-aware **Quick Presets**, pin (protect from Update All), export/import pinned profiles, or reset DLSS-SR/RR/FG presets and Frame Generation settings per game |
 | **GPU Hardware Detection** | Probes the installed NVIDIA GPU via NvAPI, displays supported DLSS features (SR, RR, 2x FG, 3x–6x / Dynamic MFG), adapts Quick Presets to the GPU tier, and disables or caps unsupported Frame Generation controls automatically |
+| **Local MCP Server (`DLSSVersionToolkit.Mcp`)** | Optional `stdio` Model Context Protocol server over `DLSSVersionToolkit.Core` for AI assistants (read-only by default: `dlss_scan`, `dlss_check_updates`, `dlss_gpu_info`, `dlss_list_games`, `dlss_get_game_profile`; pass `--allow-write` to enable `dlss_set_game_profile`, `dlss_reset_game_profile`, `dlss_toggle_indicator`) |
 
 ### How versions are reported
 
